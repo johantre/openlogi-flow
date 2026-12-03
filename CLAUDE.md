@@ -274,7 +274,9 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    Nederlands meer in de code zelf. CLAUDE.md zelf blijft wél Nederlands (dat is
    projectcontext voor de gebruiker, geen code). Grote, mechanische opkuis-taak over alle
    bestanden — nog niet gestart.
-8. ✅ Uninstall getest op de desktop (Windows, 2026-12-03). Beide platformen hadden al een
+8. ✅ Uninstall getest op de desktop (Windows, 2026-12-03) én op Linux (2026-12-03, geen
+   bugs gevonden: services/units/install-dir/processen correct weg, config terecht
+   onaangeroerd — op deze machine stond er nooit een). Beide platformen hadden al een
    uninstall (`./install.sh --uninstall`, `install.ps1 -Uninstall`), maar bij het testen twee
    echte bugs gevonden en gefixt in `install.ps1 -Uninstall` (Linux's `--uninstall` had deze
    niet): (1) de draaiende tray werd niet gestopt (enkel snelkoppeling/taak/bestanden), dus
