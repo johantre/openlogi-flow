@@ -160,6 +160,27 @@ namen overnemen).
   dit install-venster relevant), met `"Restricted"` als uitkomst wanneer alles `"Undefined"`
   is. Dit verklaart meteen ook waarom dit niet op de ThinkPad opviel: die had blijkbaar al
   een niet-Undefined CurrentUser-policy van eerder gebruik.
+- **Vervolgbug, meteen daarna gevonden op dezelfde desktop:** `Set-ExecutionPolicy -Scope
+  CurrentUser RemoteSigned -Force -ErrorAction Stop` gaf zelf een `FOUT`, met de melding
+  "Windows PowerShell updated your execution policy successfully, but the setting is
+  overridden by a policy defined at a more specific scope [...] your shell will retain its
+  current effective execution policy of Bypass." Dat is onschadelijk (de CurrentUser-waarde
+  werd wél weggeschreven — enkel de HUIDIGE sessie, gestart met `-ExecutionPolicy Bypass`,
+  blijft zelf op Bypass omdat Process-scope daarbinnen voorrang heeft) maar `-ErrorAction
+  Stop` maakte er toch een harde afbreker van. Fix: geen try/catch meer rond die aanroep, in
+  plaats daarvan vertrouwen op de al bestaande her-check (`Get-FutureEffectivePolicy` opnieuw
+  aanroepen).
+- **Extra robuustheid, op vraag van de gebruiker ("moeten we dat niet opvangen... en een
+  error tonen?"):** een execution-policy-blokkade op het moment dat PowerShell een `.ps1`-
+  bestand wil LADEN kan het script zelf niet opvangen (er draait nog geen eigen code). In
+  plaats van enkel te vertrouwen op de persistente `CurrentUser`-instelling (die later kan
+  terugveranderen door Windows Update, een beleidswijziging, of een gebruiker die zelf
+  `Set-ExecutionPolicy Restricted` draait), bakt `install.ps1` nu `-ExecutionPolicy Bypass`
+  rechtstreeks in elke `powershell.exe`-aanroep die het zelf aanmaakt: de Taakplanner-actie,
+  de opstartsnelkoppeling, en het tray-herstartcommando. De install-time hard-check
+  (`Get-FutureEffectivePolicy`) blijft daarnaast bestaan, voor het geval een Group Policy
+  (`MachinePolicy`/`UserPolicy`) zelfs de `-Bypass`-vlag zou overrulen — dat kan enkel een
+  beheerder oplossen.
 
 ## Openstaande taken
 

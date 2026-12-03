@@ -33,7 +33,7 @@ if ($RegisterTaskOnly) {
     # precies deze ene stap met voldoende rechten te doen. Niets anders wordt hier gedaan.
     try {
         $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-                   -Argument "-WindowStyle Hidden -File `"$switchScript`""
+                   -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`""
         $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
                         -Namespace "Root/Microsoft/Windows/TaskScheduler"
         $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
@@ -87,8 +87,12 @@ function Get-FutureEffectivePolicy {
 $effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
     Write-Step "Execution policy voor nieuwe processen is '$effectivePolicy' -> CurrentUser wordt op RemoteSigned gezet"
-    try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop }
-    catch { Write-Err "Kon execution policy niet aanpassen: $_"; exit 1 }
+    # Geen try/catch met -ErrorAction Stop: als dit script zelf met -ExecutionPolicy Bypass
+    # gestart is (de aanbevolen manier), waarschuwt Set-ExecutionPolicy dat de HUIDIGE sessie
+    # op Bypass blijft (Process-scope wint binnen die sessie) -- onschadelijk, de CurrentUser-
+    # waarde wordt wel degelijk weggeschreven voor latere processen. In plaats van te gokken
+    # of zo'n melding onschuldig is, vertrouwen we op de her-check hieronder.
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction SilentlyContinue
 }
 $effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
@@ -143,7 +147,7 @@ try {
     $wsh = New-Object -ComObject WScript.Shell
     $shortcut = $wsh.CreateShortcut($ShortcutPath)
     $shortcut.TargetPath = "powershell.exe"
-    $shortcut.Arguments  = "-WindowStyle Hidden -File `"$trayScript`""
+    $shortcut.Arguments  = "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$trayScript`""
     $shortcut.WorkingDirectory = $InstallDir
     $shortcut.Description = "openlogi-flow tray icon"
     $shortcut.Save()
@@ -169,7 +173,7 @@ if ($running) {
     Write-Step "Tray-icoon starten"
 }
 try {
-    Start-Process -FilePath "powershell.exe" -ArgumentList "-WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
+    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
 } catch {
     Write-Err "Kon het tray-icoon niet starten: $_"
 }
@@ -199,11 +203,11 @@ try {
         Write-Step "Taak aangemaakt."
     } else {
         Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet aanmaken (exitcode $($proc.ExitCode))." -ForegroundColor Yellow
-        Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+        Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
     }
 } catch {
     Write-Host "FOUT (niet kritiek): de UAC-aanvraag voor de Taakplanner-taak is geweigerd of mislukt: $_" -ForegroundColor Yellow
-    Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+    Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
 }
 
 if ($script:hadError) {
