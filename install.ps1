@@ -1,19 +1,19 @@
-﻿# Installeert openlogi-flow: kopieert de scripts naar een vaste plek, zet een
-# opstartsnelkoppeling en (optioneel) een Taakplanner-taak voor "bij vergrendelen".
+﻿# Installs openlogi-flow: copies the scripts to a fixed location, sets up a startup
+# shortcut, and (optionally) a Task Scheduler task for "on lock".
 #
-# Gebruik:
+# Usage:
 #   powershell -ExecutionPolicy Bypass -File install.ps1
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 #
-# 'openlogi' op het PATH en een werkende execution policy zijn harde vereisten: zonder die
-# stopt dit script met een FOUT en wordt er niets aangepast. De Taakplanner-taak is geen
-# harde vereiste (het tray-icoon werkt zonder); lukt die niet, dan krijg je manuele stappen.
+# 'openlogi' on the PATH and a working execution policy are hard requirements: without
+# those, this script stops with an ERROR and nothing is changed. The Task Scheduler task is
+# not a hard requirement (the tray icon works without it); if it fails, you get manual steps.
 #
-# Getest op een echte machine: de Taakplanner-taak ("on workstation lock") vereist een
-# PowerShell-venster dat als Administrator gestart is (anders: "Access is denied"). Dit
-# script draait zelf als gewone gebruiker (de tray hoort geen adminrechten te hebben), en
-# start voor enkel die ene stap een kort, apart elevated subproces (UAC-popup) via
-# -RegisterTaskOnly. Weiger je die popup, dan wordt enkel die stap overgeslagen.
+# Tested on a real machine: the Task Scheduler task ("on workstation lock") requires a
+# PowerShell window started as Administrator (otherwise: "Access is denied"). This script
+# itself runs as a regular user (the tray shouldn't need admin rights), and for just that one
+# step starts a short, separate elevated subprocess (UAC prompt) via -RegisterTaskOnly. If you
+# decline that prompt, only that step is skipped.
 param([switch]$Uninstall, [switch]$RegisterTaskOnly, [switch]$UnregisterTaskOnly)
 
 $RepoDir    = $PSScriptRoot
@@ -26,11 +26,11 @@ $switchScript = Join-Path $InstallDir "logi-switch.ps1"
 $script:hadError = $false
 function Write-Step($msg) { Write-Host "==> $msg" }
 function Write-Warn($msg) { Write-Warning $msg }
-function Write-Err($msg)  { Write-Host "FOUT: $msg" -ForegroundColor Red; $script:hadError = $true }
+function Write-Err($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; $script:hadError = $true }
 
 if ($RegisterTaskOnly) {
-    # Alleen bedoeld om door onszelf, elevated, aangeroepen te worden (zie hieronder) om
-    # precies deze ene stap met voldoende rechten te doen. Niets anders wordt hier gedaan.
+    # Only meant to be invoked by ourselves, elevated (see below), to do just this one
+    # step with sufficient rights. Nothing else happens here.
     try {
         $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
                    -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`""
@@ -50,8 +50,8 @@ if ($RegisterTaskOnly) {
 }
 
 if ($UnregisterTaskOnly) {
-    # Zelfde reden als -RegisterTaskOnly hierboven: enkel bedoeld om door onszelf, elevated,
-    # aangeroepen te worden voor deze ene stap.
+    # Same reason as -RegisterTaskOnly above: only meant to be invoked by ourselves,
+    # elevated, for just this one step.
     try {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
         exit 0
@@ -61,12 +61,12 @@ if ($UnregisterTaskOnly) {
 }
 
 if ($Uninstall) {
-    Write-Step "openlogi-flow verwijderen"
+    Write-Step "Removing openlogi-flow"
     $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
     }
     if ($running) {
-        Write-Step "Tray-icoon stoppen (PID $($running.ProcessId -join ', '))"
+        Write-Step "Stopping tray icon (PID $($running.ProcessId -join ', '))"
         $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
     Remove-Item -Path $ShortcutPath -ErrorAction SilentlyContinue
@@ -74,38 +74,38 @@ if ($Uninstall) {
         try {
             Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
         } catch {
-            Write-Step "Taakplanner-taak verwijderen vereist elevatie (vraagt zo nodig om toestemming)"
+            Write-Step "Removing the scheduled task requires elevation (will prompt for permission if needed)"
             try {
                 $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -UnregisterTaskOnly" -Verb RunAs -Wait -PassThru -ErrorAction Stop
                 if ($proc.ExitCode -ne 0 -or (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {
-                    Write-Warn "Kon Taakplanner-taak '$TaskName' niet verwijderen. Verwijder ze manueel via Taakplanner."
+                    Write-Warn "Could not remove scheduled task '$TaskName'. Remove it manually via Task Scheduler."
                 }
             } catch {
-                Write-Warn "De UAC-aanvraag om de Taakplanner-taak te verwijderen is geweigerd of mislukt: $_. Verwijder ze manueel via Taakplanner."
+                Write-Warn "The UAC prompt to remove the scheduled task was declined or failed: $_. Remove it manually via Task Scheduler."
             }
         }
     }
     Remove-Item -Path $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Step "Klaar. Je configuratiebestand (%APPDATA%\logi-switch\config.json) is NIET verwijderd."
+    Write-Step "Done. Your config file (%APPDATA%\logi-switch\config.json) was NOT removed."
     exit 0
 }
 
-# --- Vereisten controleren: harde blokkers, we gaan niet verder als deze falen -----------
+# --- Check requirements: hard blockers, we don't continue if these fail -----------
 if (-not (Get-Command openlogi -ErrorAction SilentlyContinue)) {
-    Write-Err ("'openlogi' niet gevonden in het zoekpad. Installeer eerst OpenLogi " +
-               "(https://github.com/AprilNEA/OpenLogi) en zorg dat het automatisch start bij inloggen.")
+    Write-Err ("'openlogi' not found on the PATH. Install OpenLogi first " +
+               "(https://github.com/AprilNEA/OpenLogi) and make sure it starts automatically at login.")
     exit 1
 }
 
-# We checken de policy die zal gelden voor LATERE processen (de Taakplanner-taak, een nieuw
-# PowerShell-venster) -- NIET Get-ExecutionPolicy zonder -Scope, want die geeft gewoon "Bypass"
-# terug als dit script zelf met -ExecutionPolicy Bypass gestart is (precies de aanbevolen
-# manier, zie README) en verbergt zo het echte probleem. Daarom simuleren we Windows' eigen
-# prioriteit MachinePolicy > UserPolicy > CurrentUser > LocalMachine zelf (Process bewust
-# overgeslagen), met "Restricted" als resultaat wanneer alles "Undefined" is -- dat is de
-# echte default op een Windows-CLIENT-editie (Home/Pro/Enterprise, niet Server). Gevonden op
-# een echte machine: install.ps1 zelf liep goed onder -Bypass, maar de Taakplanner-taak
-# faalde nadien stil omdat de CurrentUser-policy nooit echt aangepast werd.
+# We check the policy that will apply to LATER processes (the Task Scheduler task, a new
+# PowerShell window) -- NOT Get-ExecutionPolicy without -Scope, since that just returns
+# "Bypass" if this script itself is started with -ExecutionPolicy Bypass (exactly the
+# recommended way, see README) and so hides the real problem. So we simulate Windows' own
+# priority MachinePolicy > UserPolicy > CurrentUser > LocalMachine ourselves (Process
+# deliberately skipped), with "Restricted" as the result when everything is "Undefined" --
+# that's the real default on a Windows CLIENT edition (Home/Pro/Enterprise, not Server).
+# Found on a real machine: install.ps1 itself ran fine under -Bypass, but the Task
+# Scheduler task later failed silently because the CurrentUser policy was never actually changed.
 function Get-FutureEffectivePolicy {
     $list = Get-ExecutionPolicy -List
     foreach ($scope in @("MachinePolicy", "UserPolicy", "CurrentUser", "LocalMachine")) {
@@ -117,48 +117,48 @@ function Get-FutureEffectivePolicy {
 
 $effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
-    Write-Step "Execution policy voor nieuwe processen is '$effectivePolicy' -> CurrentUser wordt op RemoteSigned gezet"
-    # Geen try/catch met -ErrorAction Stop: als dit script zelf met -ExecutionPolicy Bypass
-    # gestart is (de aanbevolen manier), waarschuwt Set-ExecutionPolicy dat de HUIDIGE sessie
-    # op Bypass blijft (Process-scope wint binnen die sessie) -- onschadelijk, de CurrentUser-
-    # waarde wordt wel degelijk weggeschreven voor latere processen. In plaats van te gokken
-    # of zo'n melding onschuldig is, vertrouwen we op de her-check hieronder.
+    Write-Step "Execution policy for new processes is '$effectivePolicy' -> setting CurrentUser to RemoteSigned"
+    # No try/catch with -ErrorAction Stop: if this script itself was started with
+    # -ExecutionPolicy Bypass (the recommended way), Set-ExecutionPolicy warns that the
+    # CURRENT session stays on Bypass (Process scope wins within that session) -- harmless,
+    # the CurrentUser value is genuinely written for later processes. Instead of guessing
+    # whether such a warning is harmless, we rely on the re-check below.
     Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction SilentlyContinue
 }
 $effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
-    Write-Err ("Execution policy voor nieuwe processen staat nog op '$effectivePolicy'. Zonder " +
-               "minstens RemoteSigned kan Windows de tray-/switch-scripts niet uitvoeren vanaf " +
-               "de snelkoppeling/taak. Als 'Get-ExecutionPolicy -List' een Restricted/AllSigned " +
-               "MachinePolicy of UserPolicy toont, is dit via Group Policy afgedwongen en kan " +
-               "enkel een beheerder dit oplossen.")
+    Write-Err ("Execution policy for new processes is still '$effectivePolicy'. Without at " +
+               "least RemoteSigned, Windows can't run the tray/switch scripts from the " +
+               "shortcut/task. If 'Get-ExecutionPolicy -List' shows a Restricted/AllSigned " +
+               "MachinePolicy or UserPolicy, this is enforced via Group Policy and only an " +
+               "administrator can fix it.")
     exit 1
 }
 
-# --- Bestanden plaatsen -------------------------------------------------------
-Write-Step "Bestanden kopiëren naar $InstallDir"
+# --- Place files -------------------------------------------------------
+Write-Step "Copying files to $InstallDir"
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 Copy-Item (Join-Path $RepoDir "windows\logi-tray.ps1")   $InstallDir -Force
 Copy-Item (Join-Path $RepoDir "windows\logi-switch.ps1") $InstallDir -Force
 $trayScript   = Join-Path $InstallDir "logi-tray.ps1"
 $switchScript = Join-Path $InstallDir "logi-switch.ps1"
 if (-not (Test-Path $trayScript) -or -not (Test-Path $switchScript)) {
-    Write-Err "Kopiëren van de scripts naar $InstallDir is niet gelukt."
+    Write-Err "Copying the scripts to $InstallDir failed."
     exit 1
 }
 
-# --- Oudere installatie opruimen (als die niet naar deze installatie wijst) --------------
-# We herkennen een oude snelkoppeling/proces aan "logi-tray.ps1" of "logi-switch.ps1" in het
-# doel/de commandline, maar sluiten alles uit dat al naar $InstallDir wijst (onze eigen,
-# nieuwe installatie) — zo vervangen we alleen een ECHT oudere installatie, nooit onszelf.
-Write-Step "Oudere installatie controleren"
+# --- Clean up an older installation (if it doesn't point at this one) --------------
+# We recognize an old shortcut/process by "logi-tray.ps1" or "logi-switch.ps1" in its
+# target/command line, but exclude anything that already points at $InstallDir (our own,
+# new installation) -- so we only ever replace a GENUINELY older install, never ourselves.
+Write-Step "Checking for an older installation"
 $wshCleanup = New-Object -ComObject WScript.Shell
 Get-ChildItem $StartupDir -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
     $sc = $wshCleanup.CreateShortcut($_.FullName)
     $target = "$($sc.TargetPath) $($sc.Arguments)"
     if (($target -match "logi-tray\.ps1" -or $target -match "logi-switch\.ps1") `
             -and ($target -notlike "*$InstallDir*")) {
-        Write-Step "Oude opstartsnelkoppeling gevonden: $($_.FullName) -> uitgeschakeld"
+        Write-Step "Found an old startup shortcut: $($_.FullName) -> disabled"
         Rename-Item $_.FullName "$($_.Name).disabled-by-openlogi-flow-install" -Force -ErrorAction SilentlyContinue
     }
 }
@@ -167,12 +167,12 @@ Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     ($_.CommandLine -match "logi-tray\.ps1" -or $_.CommandLine -match "logi-switch\.ps1") -and
     ($_.CommandLine -notlike "*$InstallDir*")
 } | ForEach-Object {
-    Write-Step "Oud proces stoppen: PID $($_.ProcessId) ($($_.CommandLine))"
+    Write-Step "Stopping old process: PID $($_.ProcessId) ($($_.CommandLine))"
     Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
 }
 
-# --- Opstartsnelkoppeling ------------------------------------------------------
-Write-Step "Opstartsnelkoppeling aanmaken: $ShortcutPath"
+# --- Startup shortcut ------------------------------------------------------
+Write-Step "Creating startup shortcut: $ShortcutPath"
 New-Item -ItemType Directory -Path $StartupDir -Force | Out-Null
 try {
     $wsh = New-Object -ComObject WScript.Shell
@@ -183,69 +183,69 @@ try {
     $shortcut.Description = "openlogi-flow tray icon"
     $shortcut.Save()
 } catch {
-    Write-Err "Kon de opstartsnelkoppeling niet aanmaken: $_"
+    Write-Err "Could not create the startup shortcut: $_"
 }
 if (-not (Test-Path $ShortcutPath)) {
-    Write-Err "Opstartsnelkoppeling $ShortcutPath bestaat niet na het aanmaken."
+    Write-Err "Startup shortcut $ShortcutPath doesn't exist after creating it."
 }
 
-# --- Tray-icoon (opnieuw) starten ---------------------------------------------
-# Altijd stoppen-en-starten, ook als er al eentje draait: net als `systemctl --user restart`
-# op Linux. Een al draaiend proces heeft de OUDE scriptinhoud in het geheugen, ook al staan
-# de nieuwe bestanden al op schijf na het kopiëren hierboven.
+# --- (Re)start the tray icon ---------------------------------------------
+# Always stop-then-start, even if one is already running: just like `systemctl --user
+# restart` on Linux. An already-running process has the OLD script contents in memory,
+# even though the new files are already on disk after copying above.
 $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
 }
 if ($running) {
-    Write-Step "Tray-icoon herstarten (was al actief: PID $($running.ProcessId -join ', '))"
+    Write-Step "Restarting tray icon (was already active: PID $($running.ProcessId -join ', '))"
     $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 1
 } else {
-    Write-Step "Tray-icoon starten"
+    Write-Step "Starting tray icon"
 }
 try {
     Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
 } catch {
-    Write-Err "Kon het tray-icoon niet starten: $_"
+    Write-Err "Could not start the tray icon: $_"
 }
 Start-Sleep -Seconds 2
 $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
 }
 if (-not $running) {
-    Write-Err "Tray-icoon draait niet (meer) na het starten. Zie het log: %USERPROFILE%\logi-switch.log"
+    Write-Err "Tray icon is not running after starting it. See the log: %USERPROFILE%\logi-switch.log"
 }
 
-# --- Taakplanner-taak: bij vergrendelen naar de thuismachine -----------------
-# Geen harde vereiste: zonder deze taak werkt het tray-icoon prima, alleen schakelt hij niet
-# automatisch bij vergrendelen. Daarom hier geen Write-Err/$hadError, wel een duidelijk
-# zichtbare melding en de manuele stappen als fallback.
+# --- Scheduled task: switch to the home machine on lock -----------------
+# Not a hard requirement: the tray icon works fine without this task, it just won't switch
+# automatically on lock. So no Write-Err/$hadError here, just a clearly visible message and
+# the manual steps as a fallback.
 #
-# Getest op een echte machine: Register-ScheduledTask met deze SessionStateChangeTrigger geeft
-# "Access is denied" in een GEWONE PowerShell, en lukt pas in een PowerShell die als
-# Administrator gestart is. In plaats van dit hele script (en dus ook het tray-icoon) als
-# Administrator te laten draaien, starten we voor precies deze stap een kort, apart elevated
-# subproces (zichzelf, met -RegisterTaskOnly) — dat vraagt om toestemming (UAC) maar laat de
-# tray zelf als gewone gebruiker draaien.
-Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock, vraagt zo nodig om toestemming)"
+# Tested on a real machine: Register-ScheduledTask with this SessionStateChangeTrigger gives
+# "Access is denied" in a REGULAR PowerShell, and only succeeds in a PowerShell started as
+# Administrator. Instead of running this whole script (and so the tray icon too) as
+# Administrator, we start a short, separate elevated subprocess for just this one step
+# (itself, with -RegisterTaskOnly) -- that prompts for permission (UAC) but leaves the
+# tray itself running as a regular user.
+Write-Step "Creating scheduled task '$TaskName' (trigger: on workstation lock, will prompt for permission if needed)"
 try {
     $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RegisterTaskOnly" -Verb RunAs -Wait -PassThru -ErrorAction Stop
     if ($proc.ExitCode -eq 0 -and (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {
-        Write-Step "Taak aangemaakt."
+        Write-Step "Task created."
     } else {
-        Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet aanmaken (exitcode $($proc.ExitCode))." -ForegroundColor Yellow
-        Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+        Write-Host "ERROR (not critical): could not create the scheduled task (exit code $($proc.ExitCode))." -ForegroundColor Yellow
+        Write-Host "Create it manually: trigger 'On workstation lock', action 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
     }
 } catch {
-    Write-Host "FOUT (niet kritiek): de UAC-aanvraag voor de Taakplanner-taak is geweigerd of mislukt: $_" -ForegroundColor Yellow
-    Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+    Write-Host "ERROR (not critical): the UAC prompt for the scheduled task was declined or failed: $_" -ForegroundColor Yellow
+    Write-Host "Create it manually: trigger 'On workstation lock', action 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
 }
 
 if ($script:hadError) {
     Write-Host ""
-    Write-Host "FOUT: installatie ONVOLLEDIG afgerond. Zie de FOUT-regels hierboven." -ForegroundColor Red
+    Write-Host "ERROR: installation INCOMPLETE. See the ERROR lines above." -ForegroundColor Red
     exit 1
 }
 
-Write-Step "Klaar. Het tray-icoon draait (kijk eventueel bij de verborgen pictogrammen naast de klok)."
-Write-Step "Configuratie (optioneel): kopieer config.example.json naar %APPDATA%\logi-switch\config.json"
+Write-Step "Done. The tray icon is running (check the hidden icons next to the clock if you don't see it)."
+Write-Step "Configuration (optional): copy config.example.json to %APPDATA%\logi-switch\config.json"

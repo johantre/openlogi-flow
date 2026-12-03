@@ -1,11 +1,11 @@
 #!/bin/bash
-# Wacht op het vergrendelen van het scherm (GNOME) en zet dan muis en toetsenbord
-# over naar de "thuismachine".
+# Waits for the screen to lock (GNOME) and then switches the mouse and keyboard
+# to the "home machine".
 #
-# Thuismachine: sleutel "home" in het configuratiebestand (optioneel), anders host 0
-# (Easy-Switch-kanaal 1).
+# Home machine: key "home" in the config file (optional), otherwise host 0
+# (Easy-Switch channel 1).
 #
-# Vereist: gdbus, jq, openlogi.
+# Requires: gdbus, jq, openlogi.
 set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
