@@ -1,0 +1,208 @@
+# 🖱️ openlogi-flow
+
+A system tray icon (Linux and Windows) that moves a Logitech Easy-Switch mouse and keyboard
+(MX Master 4, MX Keys S, or similar) between computers with one click — and automatically to
+a home computer when the screen locks.
+
+---
+
+<a name="table-of-contents"></a>
+## 📋 Table of Contents
+
+- [Why this exists](#why-this-exists)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Host numbers](#host-numbers)
+- [Requirements](#requirements)
+- [Configuration](#configuration)
+- [Installation on Linux](#installation-on-linux)
+- [Installation on Windows](#installation-on-windows)
+- [Known limitations](#known-limitations)
+- [License](#license)
+
+---
+
+<a name="why-this-exists"></a>
+## 🤔 Why this exists
+
+[OpenLogi](https://github.com/AprilNEA/OpenLogi) has a feature called Flow that's supposed to
+switch devices automatically when the mouse crosses a screen edge. In practice, on a setup
+with one Linux box on Wayland and one Windows box on Bluetooth, it has two problems:
+
+1. ⚠️ **Edge detection doesn't work on Ubuntu under Wayland.** Wayland doesn't expose what Flow
+   needs to detect the screen edge, so Flow silently does nothing in a Wayland session.
+2. ⚠️ **Edge detection is unreliable over Bluetooth.** On a Bluetooth-connected computer, the
+   keyboard often doesn't follow the mouse across — only the mouse switches. In Ctrl-switch
+   mode, Ctrl can also get stuck held down on the machine you're leaving.
+
+Flow does work well over a Bolt receiver on a non-Wayland session. But with one machine on
+Bluetooth and another on Wayland, it isn't reliable enough to depend on.
+
+**openlogi-flow is an attempt to work around both problems**, using OpenLogi's lower-level
+`diag host-switch` command — which does work reliably everywhere — behind a system tray icon
+and a lock-screen hook, instead of relying on Flow's edge detection.
+
+---
+
+<a name="features"></a>
+## ✨ Features
+
+- 🖱️ **Tray icon** with a menu built dynamically from your mouse's paired Easy-Switch
+  channels: pick a computer, and both mouse and keyboard switch to it. The channel you're
+  currently on is left out of the menu.
+- 🔒 **Lock screen → switch to home.** When you lock your screen, mouse and keyboard
+  automatically switch to a configured "home" channel — by default the first channel (host 0).
+
+---
+
+<a name="how-it-works"></a>
+## ⚙️ How it works
+
+- ✅ **Devices** are found dynamically: every device that is online and supports Easy-Switch
+  (`openlogi api devices`). Nothing is hardcoded.
+- ✅ **Destinations** come from the Easy-Switch channels of the device itself
+  (`openlogi api easy-switch`). The name is whatever that device has stored for that channel.
+  The channel you're currently on is left out of the menu.
+- Want a different name (e.g. a Bolt channel that's just called "Logitech Bolt receiver")?
+  Rename the channel in OpenLogi — the icon picks up that name.
+- A partial switch (mouse moves, keyboard doesn't) is fixed with the Easy-Switch button on the
+  device itself. The menu reads channels from one source device, the mouse first.
+
+---
+
+<a name="host-numbers"></a>
+## 🔢 Host numbers
+
+`--host` is **zero-based**: host 0 is Easy-Switch channel 1, host 1 is channel 2, host 2 is
+channel 3. The menu does this conversion for you.
+
+---
+
+<a name="requirements"></a>
+## 📦 Requirements
+
+- [OpenLogi](https://github.com/AprilNEA/OpenLogi) on every computer, with its agent running.
+  On Windows, OpenLogi must start automatically at login, or the icon won't work.
+- Devices paired to an Easy-Switch channel on every computer.
+- **Linux:** `jq`, `gdbus` (ships with GNOME), the GTK/AppIndicator Python bindings
+  (`python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-ayatanaappindicator3-0.1`), and a GNOME Shell
+  extension that supports AppIndicators (e.g. `ubuntu-appindicators` on Ubuntu) — without it,
+  GNOME Shell won't show the icon at all. `install.sh` checks all of this and offers to
+  install what's missing.
+- **Windows:** PowerShell (included). `install.ps1` sets the execution policy for you if
+  needed.
+
+---
+
+<a name="configuration"></a>
+## 🛠️ Configuration (optional)
+
+Without a config file, everything works; the home machine is then channel 1 (host 0). For a
+different home machine, copy `config.example.json` to:
+
+- Linux: `~/.config/logi-switch/config.json`
+- Windows: `%APPDATA%\logi-switch\config.json`
+
+and set `home` to the zero-based host number of the machine everything should go to when the
+screen locks.
+
+---
+
+<a name="installation-on-linux"></a>
+## 🐧 Installation on Linux
+
+```bash
+git clone https://github.com/johantre/openlogi-flow.git
+cd openlogi-flow
+./install.sh
+```
+
+`install.sh`:
+
+- checks dependencies (`jq`, `gdbus`, the GTK/AppIndicator Python bindings, and the GNOME
+  AppIndicator extension) and offers to install missing `apt` packages;
+- copies the scripts to `~/.local/share/openlogi-flow`;
+- disables any older autostart entry that doesn't point there, and stops processes still
+  running from it;
+- sets up two **systemd user services** (`openlogi-flow-tray`, `openlogi-flow-lock-watch`)
+  that start at login and restart themselves on failure — more robust than a plain
+  `~/.config/autostart` entry.
+
+Useful commands afterwards:
+
+```bash
+systemctl --user status openlogi-flow-tray openlogi-flow-lock-watch
+journalctl --user -u openlogi-flow-tray -u openlogi-flow-lock-watch -f   # logs
+./install.sh --uninstall                                                 # remove
+```
+
+`logi-lock-watch.sh` listens for GNOME's lock signal and sends the devices to the home
+machine. Note: it also triggers on automatic locking after inactivity.
+
+---
+
+<a name="installation-on-windows"></a>
+## 🪟 Installation on Windows
+
+```powershell
+git clone https://github.com/johantre/openlogi-flow.git
+cd openlogi-flow
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+`install.ps1`:
+
+- checks that `openlogi` is on the `PATH` and relaxes the execution policy for the current
+  user if needed;
+- copies the scripts to `%LOCALAPPDATA%\openlogi-flow`;
+- creates a Startup shortcut so the tray icon starts at login;
+- creates a Task Scheduler task, triggered "on workstation lock", that switches the devices
+  to the home machine.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall   # remove
+```
+
+Left-click or right-click the icon to open the menu. Log: `%USERPROFILE%\logi-switch.log`.
+
+> ⚠️ The Task Scheduler step in `install.ps1` has not yet been verified on a real machine. If
+> it fails, it prints the manual steps: create a task with trigger "On workstation lock" and
+> action `powershell -WindowStyle Hidden -File "%LOCALAPPDATA%\openlogi-flow\logi-switch.ps1"`.
+
+---
+
+<a name="known-limitations"></a>
+## ⚠️ Known limitations
+
+- `host-switch` is "fire-and-forget": it doesn't confirm the device actually arrived.
+- Over Bluetooth, a device can take a few seconds to reconnect after switching. A Bolt
+  receiver is noticeably faster.
+- If the devices are on another computer, they aren't connected here, and the menu shows "No
+  connected devices found". You can only switch them from the machine they're currently on, or
+  with the Easy-Switch button.
+- Automatic switching on shutdown is not implemented.
+
+---
+
+<a name="license"></a>
+## 📜 License
+
+This project is licensed under the Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0). This means you can:
+
+- Share — copy and redistribute the material in any medium or format
+- Adapt — remix, transform, and build upon the material
+
+Under the following terms:
+
+- Attribution — you must give appropriate credit, provide a link to the license, and indicate
+  if changes were made.
+- NonCommercial — you may not use the material for commercial purposes.
+- No additional restrictions — you may not apply legal terms or technological measures that
+  legally restrict others from doing anything the license permits.
+
+See the [LICENSE](LICENSE) file for details.
+
+---
+
+**Made with ❤️ for a mouse and keyboard that actually follow you**
