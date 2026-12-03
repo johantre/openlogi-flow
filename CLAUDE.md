@@ -111,16 +111,33 @@ namen overnemen).
 - Een los wees-proces van de **oude** installatie (al ontkoppeld van zijn ouder vóór het
   testen begon) is er apart bij opgeruimd; geen gevolg van `install.sh`.
 
-**`install.ps1` is alleen geschreven en nagelezen, nog niet uitgevoerd** — er is hier geen
-Windows/PowerShell om het te testen. Zelfde soort hardening toegepast als in `install.sh`
-(harde exit bij ontbrekende `openlogi` of een niet-aanpasbare execution policy, `Test-Path`-
-verificatie na het kopiëren/de snelkoppeling, een `FOUT`-eindsamenvatting in plaats van altijd
-"Klaar"). Onderweg ook een latente bug gefixt: `Write-Warn "a" + "b"` concateneert in
-PowerShell **niet** als het geen expressie is — `+` wordt als los argument doorgegeven en de
-tweede string werd stilzwijgend weggegooid; nu met `(... + ...)` in een expressie.
-De Taakplanner-trigger "on workstation lock" gebruikt `MSFT_TaskSessionStateChangeTrigger` met
-`StateChange = 7` (TASK_SESSION_LOCK) via CIM — dit is de manier die ook de Taakplanner-GUI
-gebruikt, maar is **ongetest** op een echte Windows-machine.
+**`install.ps1` is echt uitgevoerd en getest op de ThinkPad (Windows, 2026-12-03):**
+- Zelfde soort hardening als in `install.sh` (harde exit bij ontbrekende `openlogi` of een
+  niet-aanpasbare execution policy, `Test-Path`-verificatie na het kopiëren/de snelkoppeling,
+  een `FOUT`-eindsamenvatting in plaats van altijd "Klaar"). Onderweg ook een latente bug
+  gefixt: `Write-Warn "a" + "b"` concateneert in PowerShell **niet** als het geen expressie is
+  — `+` wordt als los argument doorgegeven en de tweede string werd stilzwijgend weggegooid;
+  nu met `(... + ...)` in een expressie.
+- **Oudere installatie correct herkend en vervangen:** er draaide al een handmatige, oudere
+  tray vanuit `C:\Users\johan\logi-tray.ps1`, autostart via `Logi tray.lnk` in de Startup-map.
+  `install.ps1` herkende die (PID + snelkoppeling), schakelde de snelkoppeling uit
+  (`.disabled-by-openlogi-flow-install`) en stopte het oude proces — zonder zijn eigen, net
+  aangemaakte snelkoppeling/proces aan te raken.
+- **Belangrijke, bevestigde bevinding:** de Taakplanner-taak ("on workstation lock", via
+  `MSFT_TaskSessionStateChangeTrigger`/`StateChange = 7`) faalt met "Access is denied" in een
+  **gewone** PowerShell, en lukt pas in een PowerShell die **als Administrator** gestart is
+  (zelfde script, zelfde machine, geen conflicterende bestaande taak). Dit is dus een echte
+  vereiste, geen toeval. `install.ps1` checkt nu vooraf of de sessie elevated is
+  (`WindowsPrincipal.IsInRole(Administrator)`) en slaat de taak-stap meteen over met een
+  duidelijke melding als dat niet zo is, in plaats van de poging te doen en op een cryptische
+  "Access is denied" te stuiten.
+- `install.ps1` start de tray nu meteen (net als `install.sh` op Linux met
+  `systemctl --user restart`). Dat was initieel niet zo: de gebruiker zag na de install geen
+  icoon, moest zelf het commando uit de eindmelding draaien. Nu start het script het
+  automatisch (met een korte `Start-Sleep` + proces-check erna, skipt als het al draait zodat
+  een herinstall niet dupliceert). Nieuwe tray-iconen landen soms nog in het "verborgen
+  pictogrammen"-overflow-menu bij de klok — dat blijft Windows-gedrag, niet iets om op te
+  lossen.
 
 ## Openstaande taken
 
@@ -129,9 +146,10 @@ a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
 b. Installatiescripts testen op de echte machines:
    b.1. ✅ `install.sh` op de Linux-machine: gedaan (zie hierboven). Nog open: nagaan of de
         tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
-   b.2. `install.ps1` uitvoeren op de Windows-machines (ThinkPad eerst, dan de desktop als
-        bare machine); vooral de Taakplanner-taak controleren (valt terug op manuele
-        instructies als de CIM-aanpak niet werkt).
+   b.2. ✅ `install.ps1` op de ThinkPad: gedaan (zie hierboven), incl. de elevatie-fix voor de
+        Taakplanner-taak en het meteen starten van de tray. Nog open: de taak zelf nog niet
+        getest met een **echte** vergrendeling (switcht hij ook echt naar host 0); en nog
+        uitvoeren op de desktop, als bare machine (OpenLogi daar nog niet geïnstalleerd).
 c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. Met de nieuwe
    systemd-service (`Restart=on-failure`) is dit minder kritisch, maar de oorzaak is nog
    onbekend.
