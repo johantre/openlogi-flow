@@ -270,10 +270,12 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
 5. Eventueel bugs melden bij OpenLogi (Flow en Bluetooth, Flow en Wayland).
 6. Andere talen ondersteunen (op dit moment is alle UI-tekst in de tray-menu's/dialogen
    Nederlands, hardgecodeerd).
-7. Alle code (comments, log-/foutmeldingen, UI-strings) terug omzetten naar het Engels — geen
-   Nederlands meer in de code zelf. CLAUDE.md zelf blijft wél Nederlands (dat is
-   projectcontext voor de gebruiker, geen code). Grote, mechanische opkuis-taak over alle
-   bestanden — nog niet gestart.
+7. ✅ Alle code (comments, log-/foutmeldingen, UI-strings) omgezet naar het Engels — geen
+   Nederlands meer in de code zelf (2026-12-03, zuiver mechanische vertaling, geen
+   logicawijzigingen). CLAUDE.md zelf blijft wél Nederlands (dat is projectcontext voor de
+   gebruiker, geen code). Getest op Linux: install/uninstall/reinstall draaien proper met
+   Engelse output, tray-menu toont Engelse labels ("Switch to X", "Rename X...", "Quit").
+   Windows-test staat nog open.
 8. ✅ Uninstall getest op de desktop (Windows, 2026-12-03) én op Linux (2026-12-03, geen
    bugs gevonden: services/units/install-dir/processen correct weg, config terecht
    onaangeroerd — op deze machine stond er nooit een). Beide platformen hadden al een
