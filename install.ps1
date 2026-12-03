@@ -51,6 +51,13 @@ if ($RegisterTaskOnly) {
 
 if ($Uninstall) {
     Write-Step "openlogi-flow verwijderen"
+    $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
+    }
+    if ($running) {
+        Write-Step "Tray-icoon stoppen (PID $($running.ProcessId -join ', '))"
+        $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
     Remove-Item -Path $ShortcutPath -ErrorAction SilentlyContinue
     try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop }
     catch { Write-Warn "Kon Taakplanner-taak '$TaskName' niet verwijderen (bestond ze wel?): $_" }
