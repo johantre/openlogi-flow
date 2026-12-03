@@ -36,4 +36,8 @@ foreach ($d in $names) {
 }
 
 # Logbestand beperken tot de laatste 200 regels
-Get-Content $logPath -Tail 200 | Set-Content $logPath
+# Bewust NIET in één pipeline: Get-Content kan de leeshandle nog open hebben wanneer
+# Set-Content al wil schrijven naar hetzelfde pad -- gaf op een echte machine effectief
+# "The process cannot access the file [...] because it is being used by another process."
+$lastLines = @(Get-Content $logPath -Tail 200)
+Set-Content -Path $logPath -Value $lastLines

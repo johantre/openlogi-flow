@@ -181,15 +181,23 @@ namen overnemen).
   (`Get-FutureEffectivePolicy`) blijft daarnaast bestaan, voor het geval een Group Policy
   (`MachinePolicy`/`UserPolicy`) zelfs de `-Bypass`-vlag zou overrulen — dat kan enkel een
   beheerder oplossen.
+- Live-lock-test op de desktop daarna echt gelukt (2026-12-03): vergrendelen stuurde
+  muis/toetsenbord naar de ThinkPad, bevestigd door de gebruiker. Nog één bug gevonden via
+  een handmatige test (`logi-switch.ps1` los draaien): `Get-Content $logPath -Tail 200 |
+  Set-Content $logPath` faalde met "The process cannot access the file [...] because it is
+  being used by another process" — Get-Content kan de leeshandle nog open hebben wanneer
+  Set-Content op hetzelfde pad al wil schrijven. Brak stilletjes de "log beperkt tot 200
+  regels"-garantie op Windows (de switch zelf werkte al; dit was de laatste regel). Fix in
+  `windows/logi-switch.ps1`: eerst volledig inlezen in het geheugen, dan pas schrijven. De
+  Linux-kant (`linux/logi-switch.sh`) had dit niet — die gebruikt al tijdelijk bestand +
+  atomic `mv`.
 
 ## Openstaande taken
 
 a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
    `logi-lock-watch.sh` actief, en controleren dat de apparaten echt naar host 0 gaan.
-a2. Live-lock-test op de desktop (Windows): eerste poging faalde door de execution-policy-bug
-    hierboven (fix is gepusht, nog niet herbevestigd). Nog te doen: `install.ps1` opnieuw
-    draaien op de desktop (pikt de fix mee via `git pull`), dan opnieuw vergrendelen en
-    controleren dat muis/toetsenbord nu wél naar host 0 (laptop) gaan.
+a2. ✅ Live-lock-test op de desktop (Windows): na de execution-policy-fixes gelukt — zie
+    hierboven. Vergrendelen stuurt muis/toetsenbord correct naar de ThinkPad.
 b. Installatiescripts testen op de echte machines:
    b.1. ✅ `install.sh` op de Linux-machine: gedaan (zie hierboven). Nog open: nagaan of de
         tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
