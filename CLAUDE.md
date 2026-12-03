@@ -265,6 +265,12 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    autostart op Windows zelf (niet onze eigen tray) blijft ongetest.
 4. ✅ Uitgezocht: `openlogi api easy-switch --device <ID> --channel <N> --name <NAAM> --save` (zie "Wat we weten" hierboven).
 5. Eventueel bugs melden bij OpenLogi (Flow en Bluetooth, Flow en Wayland).
+6. Andere talen ondersteunen (op dit moment is alle UI-tekst in de tray-menu's/dialogen
+   Nederlands, hardgecodeerd).
+7. Alle code (comments, log-/foutmeldingen, UI-strings) terug omzetten naar het Engels — geen
+   Nederlands meer in de code zelf. CLAUDE.md zelf blijft wél Nederlands (dat is
+   projectcontext voor de gebruiker, geen code). Grote, mechanische opkuis-taak over alle
+   bestanden — nog niet gestart.
 
 ## Conventies
 

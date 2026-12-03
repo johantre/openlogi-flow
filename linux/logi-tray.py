@@ -2,9 +2,10 @@
 """Tray-icoon in de GNOME-bovenbalk om muis en toetsenbord naar een andere computer te zetten.
 
 Het menu wordt opgebouwd uit de Easy-Switch-kanalen van het apparaat zelf
-(`openlogi api easy-switch`): de namen komen uit het apparaat, het kanaal waarop je nu zit
-wordt weggelaten. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item naast
-elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
+(`openlogi api easy-switch`): de namen komen uit het apparaat. Het kanaal waarop je nu zit
+krijgt geen "Naar X" (switchen naar jezelf heeft geen zin), maar wel een hernoem-item,
+onderaan het menu. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item
+naast elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
 `openlogi api easy-switch --channel --name` (bevestigd op een echte machine dat dit blijvend
 is, ook zichtbaar vanop andere computers die hetzelfde apparaat zien -- de naam zit op het
 apparaat, niet in OpenLogi's eigen configuratie, en OpenLogi's GUI biedt dit zelf niet aan).
@@ -52,7 +53,8 @@ def source_device():
 
 
 def targets():
-    """Lijst van kanaalinfo-dicts voor alle gekoppelde kanalen behalve het huidige."""
+    """Lijst van kanaalinfo-dicts voor alle gekoppelde kanalen, inclusief het huidige
+    (gemarkeerd met is_current, zodat build_menu daar enkel een hernoem-optie voor toont)."""
     device = source_device()
     if device is None:
         return []
@@ -62,7 +64,7 @@ def targets():
     info = data["data"]
     result = []
     for channel in info["channels"]:
-        if not channel.get("paired") or channel["channel"] == info["current_channel"]:
+        if not channel.get("paired"):
             continue
         name = channel.get("name") or f"Kanaal {channel['channel']}"
         result.append(
@@ -71,6 +73,7 @@ def targets():
                 "name": name,
                 "channel": channel["channel"],  # kanaal is EEN-gebaseerd (zoals op het apparaat)
                 "device_id": device["id"],
+                "is_current": channel["channel"] == info["current_channel"],
             }
         )
     return result
@@ -123,7 +126,10 @@ def build_menu(items, on_renamed):
         empty = Gtk.MenuItem(label="Geen verbonden apparaten gevonden")
         empty.set_sensitive(False)
         menu.append(empty)
-    for item in items:
+    others = [item for item in items if not item["is_current"]]
+    current = next((item for item in items if item["is_current"]), None)
+
+    for item in others:
         host, name = item["host"], item["name"]
         channel, device_id = item["channel"], item["device_id"]
 
@@ -139,6 +145,19 @@ def build_menu(items, on_renamed):
             else None,
         )
         menu.append(rename_entry)
+
+    if current is not None:
+        name = current["name"]
+        channel, device_id = current["channel"], current["device_id"]
+        rename_entry = Gtk.MenuItem(label=f"✏ {name} hernoemen... (dit toestel)")
+        rename_entry.connect(
+            "activate",
+            lambda _w, d=device_id, c=channel, n=name: on_renamed()
+            if rename(d, c, n)
+            else None,
+        )
+        menu.append(rename_entry)
+
     quit_item = Gtk.MenuItem(label="Afsluiten")
     quit_item.connect("activate", lambda _w: Gtk.main_quit())
     menu.append(quit_item)

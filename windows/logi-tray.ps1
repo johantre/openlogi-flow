@@ -1,9 +1,10 @@
 ﻿# Tray-icoon voor Windows om muis en toetsenbord naar een andere computer te zetten.
 #
 # Het menu wordt opgebouwd uit de Easy-Switch-kanalen van het apparaat zelf
-# (`openlogi api easy-switch`): de namen komen uit het apparaat, het kanaal waarop je nu zit
-# wordt weggelaten. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item naast
-# elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
+# (`openlogi api easy-switch`): de namen komen uit het apparaat. Het kanaal waarop je nu zit
+# krijgt geen "Naar X" (switchen naar jezelf heeft geen zin), maar wel een hernoem-item,
+# onderaan het menu. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item
+# naast elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
 # `openlogi api easy-switch --channel --name` (bevestigd op een echte machine dat dit blijvend
 # is, ook zichtbaar vanop andere computers die hetzelfde apparaat zien -- de naam zit op het
 # apparaat, niet in OpenLogi's eigen configuratie, en OpenLogi's GUI biedt dit zelf niet aan).
@@ -24,13 +25,14 @@ function Get-Targets {
         if (-not $dev) { return @() }
         $info = (& openlogi api easy-switch --device $dev.id | ConvertFrom-Json).data
         foreach ($ch in $info.channels) {
-            if (-not $ch.paired -or $ch.channel -eq $info.current_channel) { continue }
+            if (-not $ch.paired) { continue }
             $name = if ($ch.name) { $ch.name } else { "Kanaal $($ch.channel)" }
             [pscustomobject]@{
-                Host     = $ch.channel - 1   # host is nul-gebaseerd
-                Name     = $name
-                Channel  = $ch.channel       # kanaal is EEN-gebaseerd (zoals op het apparaat)
-                DeviceId = $dev.id
+                Host      = $ch.channel - 1   # host is nul-gebaseerd
+                Name      = $name
+                Channel   = $ch.channel       # kanaal is EEN-gebaseerd (zoals op het apparaat)
+                DeviceId  = $dev.id
+                IsCurrent = ($ch.channel -eq $info.current_channel)
             }
         }
     } catch {
@@ -113,18 +115,26 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $menu.Add_Opening({
     param($sender, $e)
     $sender.Items.Clear()
-    $targets = @(Get-Targets)
-    if ($targets.Count -eq 0) {
+    $all = @(Get-Targets)
+    $others = @($all | Where-Object { -not $_.IsCurrent })
+    $current = $all | Where-Object { $_.IsCurrent } | Select-Object -First 1
+    if ($all.Count -eq 0) {
         $none = $sender.Items.Add("Geen verbonden apparaten gevonden")
         $none.Enabled = $false
     }
-    foreach ($t in $targets) {
+    foreach ($t in $others) {
         $item = $sender.Items.Add("Naar $($t.Name)")
         $item.Tag = $t.Host
         $item.Add_Click({ param($s, $a) & $switchScript -TargetHost ([int]$s.Tag) })
 
         $renameItem = $sender.Items.Add("✏ $($t.Name) hernoemen...")
         $renameItem.Tag = $t
+        $renameItem.Add_Click({ param($s, $a) Invoke-Rename $s.Tag })
+    }
+    if ($current) {
+        # Enkel hernoemen, geen "Naar X": switchen naar je eigen huidige kanaal heeft geen zin.
+        $renameItem = $sender.Items.Add("✏ $($current.Name) hernoemen... (dit toestel)")
+        $renameItem.Tag = $current
         $renameItem.Add_Click({ param($s, $a) Invoke-Rename $s.Tag })
     }
     $quit = $sender.Items.Add("Afsluiten")
