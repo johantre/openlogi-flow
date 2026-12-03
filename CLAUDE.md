@@ -223,13 +223,8 @@ namen overnemen).
   aan `install.ps1`, `windows/logi-tray.ps1` en `windows/logi-switch.ps1` (de enige
   `.ps1`-bestanden met niet-ASCII-tekens). **Nooit BOM toevoegen aan `.sh`/`.py`-bestanden**
   — dat breekt de shebang-regel bij bash-scripts en is bij Python sowieso niet nodig (UTF-8
-  is al de standaard brontekst-encoding). Nog te bevestigen op een echte machine: toont het
-  potlood-teken nu correct, en is de `kopiëren`-tekst in `install.ps1`'s output nu ook juist?
-
-## Nog te bevestigen
-
-- `install.ps1 -Uninstall` (gefixt 2026-12-03: stopt nu ook de draaiende tray, niet enkel
-  snelkoppeling/taak/bestanden) — nog niet getest op een echte machine.
+  is al de standaard brontekst-encoding). ✅ Bevestigd op een echte machine (2026-12-03): het
+  potlood-teken en de `kopiëren`-tekst in `install.ps1`'s output tonen nu correct.
 
 ## Openstaande taken
 
@@ -279,6 +274,16 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    Nederlands meer in de code zelf. CLAUDE.md zelf blijft wél Nederlands (dat is
    projectcontext voor de gebruiker, geen code). Grote, mechanische opkuis-taak over alle
    bestanden — nog niet gestart.
+8. ✅ Uninstall getest op de desktop (Windows, 2026-12-03). Beide platformen hadden al een
+   uninstall (`./install.sh --uninstall`, `install.ps1 -Uninstall`), maar bij het testen twee
+   echte bugs gevonden en gefixt in `install.ps1 -Uninstall` (Linux's `--uninstall` had deze
+   niet): (1) de draaiende tray werd niet gestopt (enkel snelkoppeling/taak/bestanden), dus
+   bleef doorlopen tot de volgende uitlog/herstart, wijzend naar verwijderde bestanden — fix:
+   dezelfde `Get-CimInstance Win32_Process`-detectie als bij install, nu ook bij uninstall;
+   (2) het verwijderen van de Taakplanner-taak gaf "Access is denied" in een gewone
+   PowerShell — bleek, net als het aanmaken ervan, elevatie te vereisen. Fix: dezelfde
+   self-elevatie-truc (`-UnregisterTaskOnly`, kort elevated subproces via UAC). Beide fixes
+   nadien bevestigd op de echte desktop-machine.
 
 ## Conventies
 
