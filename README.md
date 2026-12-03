@@ -49,7 +49,11 @@ and a lock-screen hook, instead of relying on Flow's edge detection.
 
 - 🖱️ **Tray icon** with a menu built dynamically from your mouse's paired Easy-Switch
   channels: pick a computer, and both mouse and keyboard switch to it. The channel you're
-  currently on is left out of the menu.
+  currently on doesn't get a "switch to" entry (switching to yourself is pointless).
+- ✏️ **Rename a channel** right from the tray menu — including the one you're currently on.
+  OpenLogi's own GUI doesn't offer this; the icon calls `openlogi api easy-switch` directly,
+  which writes the new name straight onto the physical device. It persists across restarts
+  and is visible from every computer that sees the same device.
 - 🔒 **Lock screen → switch to home.** When you lock your screen, mouse and keyboard
   automatically switch to a configured "home" channel — by default the first channel (host 0).
 
@@ -62,9 +66,12 @@ and a lock-screen hook, instead of relying on Flow's edge detection.
   (`openlogi api devices`). Nothing is hardcoded.
 - ✅ **Destinations** come from the Easy-Switch channels of the device itself
   (`openlogi api easy-switch`). The name is whatever that device has stored for that channel.
-  The channel you're currently on is left out of the menu.
+  The channel you're currently on doesn't get a "switch to" entry, but does get a rename entry.
 - Want a different name (e.g. a Bolt channel that's just called "Logitech Bolt receiver")?
-  Rename the channel in OpenLogi — the icon picks up that name.
+  Click the pencil item next to it in the tray menu, type the new name, press Enter. This
+  writes the name onto the device itself (`openlogi api easy-switch --channel --name`,
+  deliberately without `--save` — the device keeps Easy-Switch names itself), so it's visible
+  from every computer that sees the same device, not just this one.
 - A partial switch (mouse moves, keyboard doesn't) is fixed with the Easy-Switch button on the
   device itself. The menu reads channels from one source device, the mouse first.
 
