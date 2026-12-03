@@ -194,8 +194,9 @@ namen overnemen).
 
 ## Openstaande taken
 
-a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
-   `logi-lock-watch.sh` actief, en controleren dat de apparaten echt naar host 0 gaan.
+a. ✅ Live-lock-test op de Linux-machine (2026-12-03): werkte perfect, ook met Ctrl+Win.
+   Daarbij nogmaals bevestigd (geen nieuwe bevinding): OpenLogi's eigen Flow-randdetectie van
+   de ThinkPad naar de Linux-box werkt niet, consistent met de al bekende Wayland-beperking.
 a2. ✅ Live-lock-test op de desktop (Windows): na de execution-policy-fixes gelukt — zie
     hierboven. Vergrendelen stuurt muis/toetsenbord correct naar de ThinkPad.
 b. Installatiescripts testen op de echte machines:
