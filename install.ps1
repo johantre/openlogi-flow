@@ -9,8 +9,11 @@
 # stopt dit script met een FOUT en wordt er niets aangepast. De Taakplanner-taak is geen
 # harde vereiste (het tray-icoon werkt zonder); lukt die niet, dan krijg je manuele stappen.
 #
-# Opmerking: de Taakplanner-trigger "on workstation lock" is nog niet getest op een echte
-# machine.
+# Getest op een echte machine: de Taakplanner-taak ("on workstation lock") vereist een
+# PowerShell-venster dat als Administrator gestart is (anders: "Access is denied"). Draai
+# install.ps1 dus bij voorkeur een keer als Administrator om die taak mee te krijgen; zonder
+# elevatie wordt enkel die stap overgeslagen (met een duidelijke melding), de rest werkt
+# gewoon als gewone gebruiker.
 param([switch]$Uninstall)
 
 $RepoDir    = $PSScriptRoot
@@ -109,36 +112,81 @@ if (-not (Test-Path $ShortcutPath)) {
     Write-Err "Opstartsnelkoppeling $ShortcutPath bestaat niet na het aanmaken."
 }
 
+# --- Tray-icoon meteen starten ------------------------------------------------
+# install.sh doet dit op Linux ook meteen (systemctl --user restart) in plaats van te wachten
+# tot de volgende keer inloggen; dat doen we hier ook, zodat je na install.ps1 niet zelf nog
+# een commando moet onthouden.
+$running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
+}
+if ($running) {
+    Write-Step "Tray-icoon draait al (PID $($running[0].ProcessId))"
+} else {
+    Write-Step "Tray-icoon starten"
+    try {
+        Start-Process -FilePath "powershell.exe" `
+            -ArgumentList "-WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
+    } catch {
+        Write-Err "Kon het tray-icoon niet starten: $_"
+    }
+    Start-Sleep -Seconds 2
+    $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
+    }
+    if (-not $running) {
+        Write-Err "Tray-icoon draait niet (meer) na het starten. Zie het log: %USERPROFILE%\logi-switch.log"
+    }
+}
+
 # --- Taakplanner-taak: bij vergrendelen naar de thuismachine -----------------
 # Geen harde vereiste: zonder deze taak werkt het tray-icoon prima, alleen schakelt hij niet
 # automatisch bij vergrendelen. Daarom hier geen Write-Err/$hadError, wel een duidelijk
 # zichtbare melding en de manuele stappen als fallback.
-Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock)"
-try {
-    $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-               -Argument "-WindowStyle Hidden -File `"$switchScript`""
-    $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
-                    -Namespace "Root/Microsoft/Windows/TaskScheduler"
-    $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
-    $trigger.StateChange = 7   # TASK_SESSION_LOCK
-    $trigger.Enabled = $true
-    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
-        -Settings $settings -Description "Switch Logitech devices to home machine on lock" `
-        -Force -ErrorAction Stop | Out-Null
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-        Write-Step "Taak aangemaakt."
-    } else {
-        Write-Host ("FOUT (niet kritiek): taak '$TaskName' is niet terug te vinden na het " +
-                    "aanmaken.") -ForegroundColor Yellow
+#
+# Getest op een echte machine: Register-ScheduledTask met deze SessionStateChangeTrigger
+# geeft "Access is denied" in een GEWONE PowerShell, en lukt pas in een PowerShell die als
+# Administrator gestart is. Dus eerst checken of we elevated draaien, in plaats van de
+# poging gewoon te doen en een verwarrende foutmelding te laten zien.
+$currentId = [Security.Principal.WindowsIdentity]::GetCurrent()
+$isElevated = (New-Object Security.Principal.WindowsPrincipal $currentId).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $isElevated) {
+    Write-Host ("FOUT (niet kritiek): de Taakplanner-taak '$TaskName' wordt NIET aangemaakt " +
+                "omdat dit PowerShell-venster niet als Administrator draait (vereist voor " +
+                "dit triggertype).") -ForegroundColor Yellow
+    Write-Host ("Herstart install.ps1 in een PowerShell-venster via 'Als administrator " +
+                "uitvoeren' om alleen deze stap alsnog te doen. Het tray-icoon zelf werkt " +
+                "prima zonder, je schakelt dan gewoon niet automatisch bij vergrendelen.") `
+        -ForegroundColor Yellow
+} else {
+    Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock)"
+    try {
+        $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
+                   -Argument "-WindowStyle Hidden -File `"$switchScript`""
+        $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
+                        -Namespace "Root/Microsoft/Windows/TaskScheduler"
+        $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
+        $trigger.StateChange = 7   # TASK_SESSION_LOCK
+        $trigger.Enabled = $true
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+            -Settings $settings -Description "Switch Logitech devices to home machine on lock" `
+            -Force -ErrorAction Stop | Out-Null
+        if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+            Write-Step "Taak aangemaakt."
+        } else {
+            Write-Host ("FOUT (niet kritiek): taak '$TaskName' is niet terug te vinden na het " +
+                        "aanmaken.") -ForegroundColor Yellow
+            Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
+                        "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet automatisch aanmaken: $_" `
+            -ForegroundColor Yellow
         Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
                     "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
     }
-} catch {
-    Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet automatisch aanmaken: $_" `
-        -ForegroundColor Yellow
-    Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
-                "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
 }
 
 if ($script:hadError) {
@@ -147,5 +195,5 @@ if ($script:hadError) {
     exit 1
 }
 
-Write-Step "Klaar. Start het icoon nu met: powershell -WindowStyle Hidden -File `"$trayScript`""
+Write-Step "Klaar. Het tray-icoon draait (kijk eventueel bij de verborgen pictogrammen naast de klok)."
 Write-Step "Configuratie (optioneel): kopieer config.example.json naar %APPDATA%\logi-switch\config.json"
