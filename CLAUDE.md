@@ -150,9 +150,16 @@ namen overnemen).
   `Set-ExecutionPolicy` stilzwijgend over. `install.ps1` zelf liep wel goed, want het was
   gestart met `-ExecutionPolicy Bypass` (een tijdelijke process-scope-override die niet
   blijft hangen voor latere processen zoals de Taakplanner-taak of een nieuw PowerShell-
-  venster). Fix: checkt nu `Get-ExecutionPolicy` zonder `-Scope` (de effectieve waarde) in
-  plaats van enkel `CurrentUser`. Dit verklaart meteen ook waarom dit niet op de ThinkPad
-  opviel: die had blijkbaar al een niet-Undefined CurrentUser-policy van eerder gebruik.
+  venster). Eerste fix-poging (`Get-ExecutionPolicy` zonder `-Scope`) bleek zelf nog
+  onvoldoende: die geeft dan gewoon `"Bypass"` terug (de Process-scope van dat install-
+  venster), nog steeds niet `"Restricted"`, dus de check bleef stil overgeslagen worden —
+  bevestigd op de echte machine (`Get-ExecutionPolicy -Scope CurrentUser` bleef `Undefined`
+  na een `install.ps1`-run die netjes "Klaar" meldde). Uiteindelijke fix: een eigen
+  `Get-FutureEffectivePolicy`-functie die Windows' prioriteit `MachinePolicy > UserPolicy >
+  CurrentUser > LocalMachine` simuleert (Process bewust overgeslagen, want die is enkel voor
+  dit install-venster relevant), met `"Restricted"` als uitkomst wanneer alles `"Undefined"`
+  is. Dit verklaart meteen ook waarom dit niet op de ThinkPad opviel: die had blijkbaar al
+  een niet-Undefined CurrentUser-policy van eerder gebruik.
 
 ## Openstaande taken
 

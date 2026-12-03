@@ -66,25 +66,35 @@ if (-not (Get-Command openlogi -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# Effectieve policy checken (Get-ExecutionPolicy zonder -Scope), niet enkel de letterlijke
-# CurrentUser-waarde: op een verse Windows-CLIENT-editie (Home/Pro/Enterprise, niet Server)
-# staan alle scopes standaard op "Undefined", en de effectieve policy is dan "Restricted" --
-# maar "Undefined" matcht niet met een check op "Restricted", dus zou dat stilzwijgend
-# overgeslagen worden terwijl nieuwe PowerShell-processen (de Taakplanner-taak, een nieuw
-# venster) toch geblokkeerd blijven. Gevonden op een echte machine: install.ps1 zelf liep
-# goed (gestart met -ExecutionPolicy Bypass, een tijdelijke process-override), maar de
-# Taakplanner-taak faalde nadien stil omdat de CurrentUser-policy nooit echt aangepast was.
-$effectivePolicy = Get-ExecutionPolicy
+# We checken de policy die zal gelden voor LATERE processen (de Taakplanner-taak, een nieuw
+# PowerShell-venster) -- NIET Get-ExecutionPolicy zonder -Scope, want die geeft gewoon "Bypass"
+# terug als dit script zelf met -ExecutionPolicy Bypass gestart is (precies de aanbevolen
+# manier, zie README) en verbergt zo het echte probleem. Daarom simuleren we Windows' eigen
+# prioriteit MachinePolicy > UserPolicy > CurrentUser > LocalMachine zelf (Process bewust
+# overgeslagen), met "Restricted" als resultaat wanneer alles "Undefined" is -- dat is de
+# echte default op een Windows-CLIENT-editie (Home/Pro/Enterprise, niet Server). Gevonden op
+# een echte machine: install.ps1 zelf liep goed onder -Bypass, maar de Taakplanner-taak
+# faalde nadien stil omdat de CurrentUser-policy nooit echt aangepast werd.
+function Get-FutureEffectivePolicy {
+    $list = Get-ExecutionPolicy -List
+    foreach ($scope in @("MachinePolicy", "UserPolicy", "CurrentUser", "LocalMachine")) {
+        $val = ($list | Where-Object { $_.Scope -eq $scope }).ExecutionPolicy
+        if ($val -and $val -ne "Undefined") { return $val }
+    }
+    return "Restricted"
+}
+
+$effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
-    Write-Step "Effectieve execution policy is '$effectivePolicy' -> CurrentUser wordt op RemoteSigned gezet"
+    Write-Step "Execution policy voor nieuwe processen is '$effectivePolicy' -> CurrentUser wordt op RemoteSigned gezet"
     try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop }
     catch { Write-Err "Kon execution policy niet aanpassen: $_"; exit 1 }
 }
-$effectivePolicy = Get-ExecutionPolicy
+$effectivePolicy = Get-FutureEffectivePolicy
 if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
-    Write-Err ("Effectieve execution policy staat nog op '$effectivePolicy'. Zonder minstens " +
-               "RemoteSigned kan Windows de tray-/switch-scripts niet uitvoeren vanaf de " +
-               "snelkoppeling/taak. Als 'Get-ExecutionPolicy -List' een Restricted/AllSigned " +
+    Write-Err ("Execution policy voor nieuwe processen staat nog op '$effectivePolicy'. Zonder " +
+               "minstens RemoteSigned kan Windows de tray-/switch-scripts niet uitvoeren vanaf " +
+               "de snelkoppeling/taak. Als 'Get-ExecutionPolicy -List' een Restricted/AllSigned " +
                "MachinePolicy of UserPolicy toont, is dit via Group Policy afgedwongen en kan " +
                "enkel een beheerder dit oplossen.")
     exit 1
