@@ -112,30 +112,31 @@ if (-not (Test-Path $ShortcutPath)) {
     Write-Err "Opstartsnelkoppeling $ShortcutPath bestaat niet na het aanmaken."
 }
 
-# --- Tray-icoon meteen starten ------------------------------------------------
-# install.sh doet dit op Linux ook meteen (systemctl --user restart) in plaats van te wachten
-# tot de volgende keer inloggen; dat doen we hier ook, zodat je na install.ps1 niet zelf nog
-# een commando moet onthouden.
+# --- Tray-icoon (opnieuw) starten ---------------------------------------------
+# Altijd stoppen-en-starten, ook als er al eentje draait: net als `systemctl --user restart`
+# op Linux. Een al draaiend proces heeft de OUDE scriptinhoud in het geheugen, ook al staan
+# de nieuwe bestanden al op schijf na het kopiëren hierboven.
 $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
 }
 if ($running) {
-    Write-Step "Tray-icoon draait al (PID $($running[0].ProcessId))"
+    Write-Step "Tray-icoon herstarten (was al actief: PID $($running.ProcessId -join ', '))"
+    $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 1
 } else {
     Write-Step "Tray-icoon starten"
-    try {
-        Start-Process -FilePath "powershell.exe" `
-            -ArgumentList "-WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
-    } catch {
-        Write-Err "Kon het tray-icoon niet starten: $_"
-    }
-    Start-Sleep -Seconds 2
-    $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
-    }
-    if (-not $running) {
-        Write-Err "Tray-icoon draait niet (meer) na het starten. Zie het log: %USERPROFILE%\logi-switch.log"
-    }
+}
+try {
+    Start-Process -FilePath "powershell.exe" -ArgumentList "-WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
+} catch {
+    Write-Err "Kon het tray-icoon niet starten: $_"
+}
+Start-Sleep -Seconds 2
+$running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -match "logi-tray\.ps1" -and $_.CommandLine -like "*$InstallDir*"
+}
+if (-not $running) {
+    Write-Err "Tray-icoon draait niet (meer) na het starten. Zie het log: %USERPROFILE%\logi-switch.log"
 }
 
 # --- Taakplanner-taak: bij vergrendelen naar de thuismachine -----------------
