@@ -84,13 +84,18 @@ channel 3. The menu does this conversion for you.
 - [OpenLogi](https://github.com/AprilNEA/OpenLogi) on every computer, with its agent running.
   On Windows, OpenLogi must start automatically at login, or the icon won't work.
 - Devices paired to an Easy-Switch channel on every computer.
+- `git`, to clone this repo (not a default Windows component — on a fresh machine, install it
+  first with `winget install --id Git.Git -e --source winget`, then open a new terminal so
+  `PATH` picks it up).
 - **Linux:** `jq`, `gdbus` (ships with GNOME), the GTK/AppIndicator Python bindings
   (`python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-ayatanaappindicator3-0.1`), and a GNOME Shell
   extension that supports AppIndicators (e.g. `ubuntu-appindicators` on Ubuntu) — without it,
   GNOME Shell won't show the icon at all. `install.sh` checks all of this and offers to
   install what's missing.
-- **Windows:** PowerShell (included). `install.ps1` sets the execution policy for you if
-  needed.
+- **Windows:** PowerShell (included). On a fresh machine the default execution policy blocks
+  running *any* script, including `install.ps1` itself — that's why the install command below
+  starts with `-ExecutionPolicy Bypass`. `install.ps1` then relaxes the policy for your user
+  account so future runs (and the scheduled task) don't need that flag.
 
 ---
 

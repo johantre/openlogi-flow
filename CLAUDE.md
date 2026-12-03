@@ -150,14 +150,21 @@ b. Installatiescripts testen op de echte machines:
         tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
    b.2. ✅ `install.ps1` op de ThinkPad: volledig gedaan, incl. de elevatie-fix (UAC-popup) en
         het meteen (her)starten van de tray. Gebruiker bevestigt: switchen van en naar de
-        Linux-machine werkte perfect. Nog open: uitvoeren op de desktop, als bare machine
-        (OpenLogi daar nog niet geïnstalleerd).
+        Linux-machine werkte perfect.
+   b.3. ✅ `install.ps1` op de desktop (Windows, Bluetooth), als bare machine voor deze repo:
+        OpenLogi stond er al (dus geen blocker daar), maar `git` niet — apart geïnstalleerd
+        via `winget install --id Git.Git -e --source winget`. Verse execution policy
+        (Restricted) blokkeerde zelfs het stárten van `install.ps1`; opgelost met de al in de
+        README gedocumenteerde `powershell -ExecutionPolicy Bypass -File install.ps1`. Daarna
+        volledig geslaagd, en gebruiker bevestigt: switchen van en naar de Linux-machine
+        werkte perfect, ook over deze Bluetooth-verbinding. Alle drie machines zijn nu
+        getest.
 c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. Met de nieuwe
    systemd-service (`Restart=on-failure`) is dit minder kritisch, maar de oorzaak is nog
    onbekend.
 1. Overige ongetest onderdelen (Windows) op echte machines testen en fouten herstellen.
-2. Desktop (Windows, Bluetooth): controleren of `openlogi api devices` de apparaten daar als
-   `online` toont; eventueel afsluiten (gebeurtenis 1074 in het System-log) afhandelen.
+2. ✅ Desktop (Windows, Bluetooth): bevestigd dat switchen van/naar de Linux-machine werkt
+   (zie b.3). Nog open: eventueel afsluiten (gebeurtenis 1074 in het System-log) afhandelen.
 3. Herstart-tests: systemd user-services op Linux (overleven een her-login/reboot), autostart
    op Windows, en OpenLogi-autostart op Windows.
 4. Uitzoeken of OpenLogi een commando heeft om kanalen te hernoemen (`openlogi api --help`).
