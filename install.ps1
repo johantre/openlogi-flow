@@ -5,8 +5,12 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 #
-# Opmerking: de Taakplanner-taak voor "on workstation lock" is nog niet getest op een
-# echte machine. Lukt dat niet, maak de taak dan manueel aan (zie README).
+# 'openlogi' op het PATH en een werkende execution policy zijn harde vereisten: zonder die
+# stopt dit script met een FOUT en wordt er niets aangepast. De Taakplanner-taak is geen
+# harde vereiste (het tray-icoon werkt zonder); lukt die niet, dan krijg je manuele stappen.
+#
+# Opmerking: de Taakplanner-trigger "on workstation lock" is nog niet getest op een echte
+# machine.
 param([switch]$Uninstall)
 
 $RepoDir    = $PSScriptRoot
@@ -15,8 +19,10 @@ $StartupDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Star
 $ShortcutPath = Join-Path $StartupDir "openlogi-flow.lnk"
 $TaskName   = "openlogi-flow-lock-watch"
 
+$script:hadError = $false
 function Write-Step($msg) { Write-Host "==> $msg" }
 function Write-Warn($msg) { Write-Warning $msg }
+function Write-Err($msg)  { Write-Host "FOUT: $msg" -ForegroundColor Red; $script:hadError = $true }
 
 if ($Uninstall) {
     Write-Step "openlogi-flow verwijderen"
@@ -28,17 +34,25 @@ if ($Uninstall) {
     exit 0
 }
 
-# --- Vereisten controleren ---------------------------------------------------
+# --- Vereisten controleren: harde blokkers, we gaan niet verder als deze falen -----------
 if (-not (Get-Command openlogi -ErrorAction SilentlyContinue)) {
-    Write-Warn "'openlogi' niet gevonden in het zoekpad. Installeer eerst OpenLogi " +
-               "(https://github.com/AprilNEA/OpenLogi) en zorg dat het automatisch start bij inloggen."
+    Write-Err ("'openlogi' niet gevonden in het zoekpad. Installeer eerst OpenLogi " +
+               "(https://github.com/AprilNEA/OpenLogi) en zorg dat het automatisch start bij inloggen.")
+    exit 1
 }
 
 $policy = Get-ExecutionPolicy -Scope CurrentUser
 if ($policy -eq "Restricted" -or $policy -eq "AllSigned") {
     Write-Step "Execution policy voor CurrentUser wordt op RemoteSigned gezet"
-    try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force }
-    catch { Write-Warn "Kon execution policy niet aanpassen: $_" }
+    try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop }
+    catch { Write-Err "Kon execution policy niet aanpassen: $_"; exit 1 }
+}
+# Nooit aannemen dat het gelukt is: opnieuw opvragen en pas dan verder gaan.
+$policy = Get-ExecutionPolicy -Scope CurrentUser
+if ($policy -eq "Restricted" -or $policy -eq "AllSigned") {
+    Write-Err ("Execution policy staat nog op '$policy'. Zonder minstens RemoteSigned kan " +
+               "Windows de tray-/switch-scripts niet uitvoeren vanaf de snelkoppeling/taak.")
+    exit 1
 }
 
 # --- Bestanden plaatsen -------------------------------------------------------
@@ -46,23 +60,37 @@ Write-Step "Bestanden kopiëren naar $InstallDir"
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 Copy-Item (Join-Path $RepoDir "windows\logi-tray.ps1")   $InstallDir -Force
 Copy-Item (Join-Path $RepoDir "windows\logi-switch.ps1") $InstallDir -Force
+$trayScript   = Join-Path $InstallDir "logi-tray.ps1"
+$switchScript = Join-Path $InstallDir "logi-switch.ps1"
+if (-not (Test-Path $trayScript) -or -not (Test-Path $switchScript)) {
+    Write-Err "Kopiëren van de scripts naar $InstallDir is niet gelukt."
+    exit 1
+}
 
 # --- Opstartsnelkoppeling ------------------------------------------------------
 Write-Step "Opstartsnelkoppeling aanmaken: $ShortcutPath"
 New-Item -ItemType Directory -Path $StartupDir -Force | Out-Null
-$trayScript = Join-Path $InstallDir "logi-tray.ps1"
-$wsh = New-Object -ComObject WScript.Shell
-$shortcut = $wsh.CreateShortcut($ShortcutPath)
-$shortcut.TargetPath = "powershell.exe"
-$shortcut.Arguments  = "-WindowStyle Hidden -File `"$trayScript`""
-$shortcut.WorkingDirectory = $InstallDir
-$shortcut.Description = "openlogi-flow tray icon"
-$shortcut.Save()
+try {
+    $wsh = New-Object -ComObject WScript.Shell
+    $shortcut = $wsh.CreateShortcut($ShortcutPath)
+    $shortcut.TargetPath = "powershell.exe"
+    $shortcut.Arguments  = "-WindowStyle Hidden -File `"$trayScript`""
+    $shortcut.WorkingDirectory = $InstallDir
+    $shortcut.Description = "openlogi-flow tray icon"
+    $shortcut.Save()
+} catch {
+    Write-Err "Kon de opstartsnelkoppeling niet aanmaken: $_"
+}
+if (-not (Test-Path $ShortcutPath)) {
+    Write-Err "Opstartsnelkoppeling $ShortcutPath bestaat niet na het aanmaken."
+}
 
 # --- Taakplanner-taak: bij vergrendelen naar de thuismachine -----------------
+# Geen harde vereiste: zonder deze taak werkt het tray-icoon prima, alleen schakelt hij niet
+# automatisch bij vergrendelen. Daarom hier geen Write-Err/$hadError, wel een duidelijk
+# zichtbare melding en de manuele stappen als fallback.
 Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock)"
 try {
-    $switchScript = Join-Path $InstallDir "logi-switch.ps1"
     $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
                -Argument "-WindowStyle Hidden -File `"$switchScript`""
     $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
@@ -74,11 +102,25 @@ try {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
         -Settings $settings -Description "Switch Logitech devices to home machine on lock" `
         -Force -ErrorAction Stop | Out-Null
-    Write-Step "Taak aangemaakt."
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Write-Step "Taak aangemaakt."
+    } else {
+        Write-Host ("FOUT (niet kritiek): taak '$TaskName' is niet terug te vinden na het " +
+                    "aanmaken.") -ForegroundColor Yellow
+        Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
+                    "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
+    }
 } catch {
-    Write-Warn "Kon de Taakplanner-taak niet automatisch aanmaken: $_"
-    Write-Warn "Maak ze manueel aan: trigger 'On workstation lock', actie " +
-               "'powershell -WindowStyle Hidden -File `"$InstallDir\logi-switch.ps1`"'."
+    Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet automatisch aanmaken: $_" `
+        -ForegroundColor Yellow
+    Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
+                "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
+}
+
+if ($script:hadError) {
+    Write-Host ""
+    Write-Host "FOUT: installatie ONVOLLEDIG afgerond. Zie de FOUT-regels hierboven." -ForegroundColor Red
+    exit 1
 }
 
 Write-Step "Klaar. Start het icoon nu met: powershell -WindowStyle Hidden -File `"$trayScript`""
