@@ -30,7 +30,9 @@ GitHub-remote (bestaat al, klaar om naar te pushen): `https://github.com/johantr
   `slot 2 on receiver F9FC...`), niet de naam. Het geeft `current_channel` en `channels[]`
   met `channel`, `paired`, `connection` (bolt/bluetooth), `name` (max 24 tekens), `os`.
   Een Bolt-kanaal heet vaak alleen "Logitech Bolt receiver"; hernoemen doe je in OpenLogi
-  (`can_rename` is true; welk commando dat is, is niet uitgezocht).
+  (`can_rename` is true). **Uitgezocht (2026-12-03):** `openlogi api easy-switch --device
+  "<ID>" --channel <N> --name "<NAAM>" --save`, met `<N>` het kanaal **1-gebaseerd** (zoals op
+  het apparaat zelf), niet 0-based zoals `host-switch`.
 - De OpenLogi-agent moet draaien, anders: "could not connect to the running OpenLogi agent".
 - Flow-randdetectie werkt niet onder Wayland; over Bluetooth kwam het toetsenbord vaak niet
   mee; Flow over Bolt werkte goed (en leek weer goed te werken nadat de agent na een crash
@@ -229,7 +231,7 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    geen handmatige actie nodig. Linux-kant (systemd user-services) niet herbevestigd, maar
    niets daar is gewijzigd sinds de eerdere, al geslaagde installatietest (zie b.1). OpenLogi-
    autostart op Windows zelf (niet onze eigen tray) blijft ongetest.
-4. Uitzoeken of OpenLogi een commando heeft om kanalen te hernoemen (`openlogi api --help`).
+4. ✅ Uitgezocht: `openlogi api easy-switch --device <ID> --channel <N> --name <NAAM> --save` (zie "Wat we weten" hierboven).
 5. Eventueel bugs melden bij OpenLogi (Flow en Bluetooth, Flow en Wayland).
 
 ## Conventies
