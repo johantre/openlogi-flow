@@ -264,6 +264,9 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    niets daar is gewijzigd sinds de eerdere, al geslaagde installatietest (zie b.1). OpenLogi-
    autostart op Windows zelf (niet onze eigen tray) blijft ongetest.
 4. ✅ Uitgezocht: `openlogi api easy-switch --device <ID> --channel <N> --name <NAAM> --save` (zie "Wat we weten" hierboven).
+   Daarop verder gebouwd: beide trays tonen nu ook een hernoem-rij voor het **huidige**
+   kanaal (onderaan het menu, geen "Naar X" erbij — switchen naar jezelf heeft geen zin).
+   Getest en bevestigd werkend op zowel Linux als Windows (2026-12-03).
 5. Eventueel bugs melden bij OpenLogi (Flow en Bluetooth, Flow en Wayland).
 6. Andere talen ondersteunen (op dit moment is alle UI-tekst in de tray-menu's/dialogen
    Nederlands, hardgecodeerd).
