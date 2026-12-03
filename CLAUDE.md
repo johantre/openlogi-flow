@@ -84,32 +84,54 @@ namen overnemen).
 
 ## Installatiescripts
 
-`install.sh` (Linux) en `install.ps1` (Windows) staan in de repo-root. `install.sh` is
-syntax-gecheckt en de detectielogica (dependencies, oude autostart-entry, oude draaiende
-processen) is droog getest tegen de echte machine. Belangrijk gevonden en gefixt tijdens het
-testen: de eerste versie herkende oude processen met een `pgrep -f`-substring-match op de
-bestandsnaam, wat valse treffers gaf (o.a. op de testopdracht zelf). Nu wordt het exacte pad
-uit de oude `Exec=`-regel vergeleken met een exact cmdline-argument, geen substring-match meer.
+`install.sh` (Linux) en `install.ps1` (Windows) staan in de repo-root. Repo is gepusht naar
+`https://github.com/johantre/openlogi-flow` (branch `main`).
 
-`install.sh` is **niet echt uitgevoerd** op de Linux-machine (dat zou nu de bestaande oude
-`~/bin`-autostart uitschakelen en de twee draaiende oude `logi-lock-watch.sh`-processen
-stoppen — een reële wijziging, bewust niet zonder akkoord gedaan).
+**`install.sh` is echt uitgevoerd en getest op de Linux-machine (johan-Kaisa, 2026-12-03):**
+- Verse install: tray + lock-watch draaien als systemd user-services (`~/.config/systemd/user`,
+  bestanden in `~/.local/share/openlogi-flow`); de oude `~/bin`-autostart werd correct
+  uitgeschakeld (hernoemd naar `*.disabled-by-openlogi-flow-install`) en de oude draaiende
+  processen gestopt.
+- Twee keer na elkaar installeren geeft geen dubbele processen: `systemctl --user restart`
+  (niet `enable --now`) zorgt dat een herinstall altijd de huidige code oppikt.
+- Hard-fail getest met `openlogi` verborgen van `PATH`: stopt met `FOUT`, exit 1, **niets**
+  aangepast (geen bestanden gekopieerd, geen services aangeraakt).
+- Partiële install getest met GTK/AppIndicator-bindings verborgen: tray-service wordt
+  overgeslagen (met een duidelijke `FOUT`-regel), lock-watch wordt wél geïnstalleerd en blijft
+  draaien — precies zoals bedoeld, want lock-watch heeft GTK niet nodig.
+- Eindcontrole (`systemctl --user is-active`) ving tijdens het testen zelf een falende run op
+  (door een foute testopstelling met `env -i` die de D-Bus-env wegveegde) en rapporteerde dat
+  correct als `FOUT` in plaats van stilzwijgend "Klaar" te zeggen.
+- Onderweg twee bugs gevonden en gefixt: (1) de eerste versie herkende oude processen met een
+  `pgrep -f`-substring-match op de bestandsnaam, wat valse treffers gaf (o.a. op de
+  testopdracht zelf) — nu wordt het exacte pad uit de oude `Exec=`-regel vergeleken met een
+  exact cmdline-argument; (2) `"${arr[@]:-}"` op een lege array voegde een leeg spook-element
+  toe, wat een onterechte "ontbrekende pakketten"-prompt gaf — nu gewoon `"${arr[@]}"` (veilig
+  onder `set -u` in bash ≥ 4.4).
+- Een los wees-proces van de **oude** installatie (al ontkoppeld van zijn ouder vóór het
+  testen begon) is er apart bij opgeruimd; geen gevolg van `install.sh`.
 
-`install.ps1` is alleen geschreven en nagelezen; er is hier geen Windows/PowerShell om het te
-testen. De Taakplanner-trigger "on workstation lock" gebruikt
-`MSFT_TaskSessionStateChangeTrigger` met `StateChange = 7` (TASK_SESSION_LOCK) via CIM — dit is
-de manier die ook de Taakplanner-GUI gebruikt, maar is **ongetest** op een echte
-Windows-machine.
+**`install.ps1` is alleen geschreven en nagelezen, nog niet uitgevoerd** — er is hier geen
+Windows/PowerShell om het te testen. Zelfde soort hardening toegepast als in `install.sh`
+(harde exit bij ontbrekende `openlogi` of een niet-aanpasbare execution policy, `Test-Path`-
+verificatie na het kopiëren/de snelkoppeling, een `FOUT`-eindsamenvatting in plaats van altijd
+"Klaar"). Onderweg ook een latente bug gefixt: `Write-Warn "a" + "b"` concateneert in
+PowerShell **niet** als het geen expressie is — `+` wordt als los argument doorgegeven en de
+tweede string werd stilzwijgend weggegooid; nu met `(... + ...)` in een expressie.
+De Taakplanner-trigger "on workstation lock" gebruikt `MSFT_TaskSessionStateChangeTrigger` met
+`StateChange = 7` (TASK_SESSION_LOCK) via CIM — dit is de manier die ook de Taakplanner-GUI
+gebruikt, maar is **ongetest** op een echte Windows-machine.
 
 ## Openstaande taken
 
 a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
    `logi-lock-watch.sh` actief, en controleren dat de apparaten echt naar host 0 gaan.
 b. Installatiescripts testen op de echte machines:
-   b.1. `install.sh` echt uitvoeren op de Linux-machine (vervangt de oude `~/bin`-autostart
-        door de systemd user-services) en nagaan of de tray na een her-login blijft draaien.
-   b.2. `install.ps1` uitvoeren op de Windows-machines; vooral de Taakplanner-taak controleren
-        (valt terug op manuele instructies als de CIM-aanpak niet werkt).
+   b.1. ✅ `install.sh` op de Linux-machine: gedaan (zie hierboven). Nog open: nagaan of de
+        tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
+   b.2. `install.ps1` uitvoeren op de Windows-machines (ThinkPad eerst, dan de desktop als
+        bare machine); vooral de Taakplanner-taak controleren (valt terug op manuele
+        instructies als de CIM-aanpak niet werkt).
 c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. Met de nieuwe
    systemd-service (`Restart=on-failure`) is dit minder kritisch, maar de oorzaak is nog
    onbekend.
