@@ -159,8 +159,9 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 - creates a Startup shortcut so the tray icon starts at login, and **starts it right away**
   (no need to log off/on first);
 - creates a Task Scheduler task, triggered "on workstation lock", that switches the devices
-  to the home machine — **this step needs an elevated (Administrator) PowerShell window**,
-  see the note below.
+  to the home machine. This step needs elevation (confirmed on a real machine: it fails with
+  "Access is denied" otherwise); `install.ps1` itself keeps running as your normal user, and
+  only pops a single UAC prompt for this one step, in a short separate elevated process.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall   # remove
@@ -169,12 +170,11 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall   # remove
 Left-click or right-click the icon to open the menu. Log: `%USERPROFILE%\logi-switch.log`.
 New tray icons often land in the hidden-icons overflow (the little arrow next to the clock).
 
-> ⚠️ Verified on a real machine: the Task Scheduler step needs to run **elevated**. In an
-> ordinary PowerShell window it fails with "Access is denied"; the exact same `install.ps1`
-> succeeds once run from a PowerShell started with "Run as administrator". Without elevation,
-> `install.ps1` now skips that step with a clear message instead of failing — the tray icon
-> itself works fine either way, you just won't switch automatically on lock. Re-run
-> `install.ps1` elevated once to add that piece.
+> ⚠️ If you click "No" on the UAC prompt (or it fails for another reason), `install.ps1`
+> prints the manual steps instead of failing: create a Task Scheduler task yourself with
+> trigger "On workstation lock" and action
+> `powershell -WindowStyle Hidden -File "%LOCALAPPDATA%\openlogi-flow\logi-switch.ps1"`.
+> The tray icon itself is unaffected either way — you just won't switch automatically on lock.
 
 ---
 

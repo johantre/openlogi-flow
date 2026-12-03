@@ -10,22 +10,44 @@
 # harde vereiste (het tray-icoon werkt zonder); lukt die niet, dan krijg je manuele stappen.
 #
 # Getest op een echte machine: de Taakplanner-taak ("on workstation lock") vereist een
-# PowerShell-venster dat als Administrator gestart is (anders: "Access is denied"). Draai
-# install.ps1 dus bij voorkeur een keer als Administrator om die taak mee te krijgen; zonder
-# elevatie wordt enkel die stap overgeslagen (met een duidelijke melding), de rest werkt
-# gewoon als gewone gebruiker.
-param([switch]$Uninstall)
+# PowerShell-venster dat als Administrator gestart is (anders: "Access is denied"). Dit
+# script draait zelf als gewone gebruiker (de tray hoort geen adminrechten te hebben), en
+# start voor enkel die ene stap een kort, apart elevated subproces (UAC-popup) via
+# -RegisterTaskOnly. Weiger je die popup, dan wordt enkel die stap overgeslagen.
+param([switch]$Uninstall, [switch]$RegisterTaskOnly)
 
 $RepoDir    = $PSScriptRoot
 $InstallDir = Join-Path $env:LOCALAPPDATA "openlogi-flow"
 $StartupDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
 $ShortcutPath = Join-Path $StartupDir "openlogi-flow.lnk"
 $TaskName   = "openlogi-flow-lock-watch"
+$switchScript = Join-Path $InstallDir "logi-switch.ps1"
 
 $script:hadError = $false
 function Write-Step($msg) { Write-Host "==> $msg" }
 function Write-Warn($msg) { Write-Warning $msg }
 function Write-Err($msg)  { Write-Host "FOUT: $msg" -ForegroundColor Red; $script:hadError = $true }
+
+if ($RegisterTaskOnly) {
+    # Alleen bedoeld om door onszelf, elevated, aangeroepen te worden (zie hieronder) om
+    # precies deze ene stap met voldoende rechten te doen. Niets anders wordt hier gedaan.
+    try {
+        $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
+                   -Argument "-WindowStyle Hidden -File `"$switchScript`""
+        $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
+                        -Namespace "Root/Microsoft/Windows/TaskScheduler"
+        $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
+        $trigger.StateChange = 7   # TASK_SESSION_LOCK
+        $trigger.Enabled = $true
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+            -Settings $settings -Description "Switch Logitech devices to home machine on lock" `
+            -Force -ErrorAction Stop | Out-Null
+        exit 0
+    } catch {
+        exit 1
+    }
+}
 
 if ($Uninstall) {
     Write-Step "openlogi-flow verwijderen"
@@ -144,50 +166,24 @@ if (-not $running) {
 # automatisch bij vergrendelen. Daarom hier geen Write-Err/$hadError, wel een duidelijk
 # zichtbare melding en de manuele stappen als fallback.
 #
-# Getest op een echte machine: Register-ScheduledTask met deze SessionStateChangeTrigger
-# geeft "Access is denied" in een GEWONE PowerShell, en lukt pas in een PowerShell die als
-# Administrator gestart is. Dus eerst checken of we elevated draaien, in plaats van de
-# poging gewoon te doen en een verwarrende foutmelding te laten zien.
-$currentId = [Security.Principal.WindowsIdentity]::GetCurrent()
-$isElevated = (New-Object Security.Principal.WindowsPrincipal $currentId).IsInRole(
-    [Security.Principal.WindowsBuiltInRole]::Administrator)
-
-if (-not $isElevated) {
-    Write-Host ("FOUT (niet kritiek): de Taakplanner-taak '$TaskName' wordt NIET aangemaakt " +
-                "omdat dit PowerShell-venster niet als Administrator draait (vereist voor " +
-                "dit triggertype).") -ForegroundColor Yellow
-    Write-Host ("Herstart install.ps1 in een PowerShell-venster via 'Als administrator " +
-                "uitvoeren' om alleen deze stap alsnog te doen. Het tray-icoon zelf werkt " +
-                "prima zonder, je schakelt dan gewoon niet automatisch bij vergrendelen.") `
-        -ForegroundColor Yellow
-} else {
-    Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock)"
-    try {
-        $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-                   -Argument "-WindowStyle Hidden -File `"$switchScript`""
-        $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
-                        -Namespace "Root/Microsoft/Windows/TaskScheduler"
-        $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
-        $trigger.StateChange = 7   # TASK_SESSION_LOCK
-        $trigger.Enabled = $true
-        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
-            -Settings $settings -Description "Switch Logitech devices to home machine on lock" `
-            -Force -ErrorAction Stop | Out-Null
-        if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-            Write-Step "Taak aangemaakt."
-        } else {
-            Write-Host ("FOUT (niet kritiek): taak '$TaskName' is niet terug te vinden na het " +
-                        "aanmaken.") -ForegroundColor Yellow
-            Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
-                        "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
-        }
-    } catch {
-        Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet automatisch aanmaken: $_" `
-            -ForegroundColor Yellow
-        Write-Host ("Maak ze manueel aan: trigger 'On workstation lock', actie " +
-                    "'powershell -WindowStyle Hidden -File `"$switchScript`"'.") -ForegroundColor Yellow
+# Getest op een echte machine: Register-ScheduledTask met deze SessionStateChangeTrigger geeft
+# "Access is denied" in een GEWONE PowerShell, en lukt pas in een PowerShell die als
+# Administrator gestart is. In plaats van dit hele script (en dus ook het tray-icoon) als
+# Administrator te laten draaien, starten we voor precies deze stap een kort, apart elevated
+# subproces (zichzelf, met -RegisterTaskOnly) — dat vraagt om toestemming (UAC) maar laat de
+# tray zelf als gewone gebruiker draaien.
+Write-Step "Taakplanner-taak '$TaskName' aanmaken (trigger: on workstation lock, vraagt zo nodig om toestemming)"
+try {
+    $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RegisterTaskOnly" -Verb RunAs -Wait -PassThru -ErrorAction Stop
+    if ($proc.ExitCode -eq 0 -and (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {
+        Write-Step "Taak aangemaakt."
+    } else {
+        Write-Host "FOUT (niet kritiek): kon de Taakplanner-taak niet aanmaken (exitcode $($proc.ExitCode))." -ForegroundColor Yellow
+        Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
     }
+} catch {
+    Write-Host "FOUT (niet kritiek): de UAC-aanvraag voor de Taakplanner-taak is geweigerd of mislukt: $_" -ForegroundColor Yellow
+    Write-Host "Maak ze manueel aan: trigger 'On workstation lock', actie 'powershell -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
 }
 
 if ($script:hadError) {

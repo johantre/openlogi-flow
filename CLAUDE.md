@@ -127,15 +127,17 @@ namen overnemen).
   `MSFT_TaskSessionStateChangeTrigger`/`StateChange = 7`) faalt met "Access is denied" in een
   **gewone** PowerShell, en lukt pas in een PowerShell die **als Administrator** gestart is
   (zelfde script, zelfde machine, geen conflicterende bestaande taak). Dit is dus een echte
-  vereiste, geen toeval. `install.ps1` checkt nu vooraf of de sessie elevated is
-  (`WindowsPrincipal.IsInRole(Administrator)`) en slaat de taak-stap meteen over met een
-  duidelijke melding als dat niet zo is, in plaats van de poging te doen en op een cryptische
-  "Access is denied" te stuiten.
-- `install.ps1` start de tray nu meteen (net als `install.sh` op Linux met
-  `systemctl --user restart`). Dat was initieel niet zo: de gebruiker zag na de install geen
-  icoon, moest zelf het commando uit de eindmelding draaien. Nu start het script het
-  automatisch (met een korte `Start-Sleep` + proces-check erna, skipt als het al draait zodat
-  een herinstall niet dupliceert). Nieuwe tray-iconen landen soms nog in het "verborgen
+  vereiste, geen toeval. Gekozen oplossing (gebruiker koos expliciet voor "zelf-elevaten via
+  UAC" boven de voorspelbaardere "zelf als Administrator herstarten"-aanpak): `install.ps1`
+  draait zelf altijd als gewone gebruiker, en start voor enkel de taak-registratie zichzelf
+  opnieuw op met `-RegisterTaskOnly` via `Start-Process -Verb RunAs -Wait -PassThru`, wat één
+  UAC-popup toont. Weigert de gebruiker die, dan vangt de `catch` dat netjes op en krijg je de
+  manuele GUI-stappen als fallback.
+- `install.ps1` start/herstart de tray nu altijd (net als `install.sh` op Linux met
+  `systemctl --user restart`): niet enkel starten als er nog niets draait, maar bij elke
+  install-run eerst stoppen en dan opnieuw starten (een draaiend proces heeft anders de OUDE
+  scriptinhoud in het geheugen, ook al staan de nieuwe bestanden al op schijf — gevonden door
+  de gebruiker). Nieuwe tray-iconen landen soms nog in het "verborgen
   pictogrammen"-overflow-menu bij de klok — dat blijft Windows-gedrag, niet iets om op te
   lossen.
 
