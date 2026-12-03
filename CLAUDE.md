@@ -148,10 +148,10 @@ a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
 b. Installatiescripts testen op de echte machines:
    b.1. ✅ `install.sh` op de Linux-machine: gedaan (zie hierboven). Nog open: nagaan of de
         tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
-   b.2. ✅ `install.ps1` op de ThinkPad: gedaan (zie hierboven), incl. de elevatie-fix voor de
-        Taakplanner-taak en het meteen starten van de tray. Nog open: de taak zelf nog niet
-        getest met een **echte** vergrendeling (switcht hij ook echt naar host 0); en nog
-        uitvoeren op de desktop, als bare machine (OpenLogi daar nog niet geïnstalleerd).
+   b.2. ✅ `install.ps1` op de ThinkPad: volledig gedaan, incl. de elevatie-fix (UAC-popup) en
+        het meteen (her)starten van de tray. Gebruiker bevestigt: switchen van en naar de
+        Linux-machine werkte perfect. Nog open: uitvoeren op de desktop, als bare machine
+        (OpenLogi daar nog niet geïnstalleerd).
 c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. Met de nieuwe
    systemd-service (`Restart=on-failure`) is dit minder kritisch, maar de oorzaak is nog
    onbekend.
