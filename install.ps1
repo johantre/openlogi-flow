@@ -67,6 +67,30 @@ if (-not (Test-Path $trayScript) -or -not (Test-Path $switchScript)) {
     exit 1
 }
 
+# --- Oudere installatie opruimen (als die niet naar deze installatie wijst) --------------
+# We herkennen een oude snelkoppeling/proces aan "logi-tray.ps1" of "logi-switch.ps1" in het
+# doel/de commandline, maar sluiten alles uit dat al naar $InstallDir wijst (onze eigen,
+# nieuwe installatie) — zo vervangen we alleen een ECHT oudere installatie, nooit onszelf.
+Write-Step "Oudere installatie controleren"
+$wshCleanup = New-Object -ComObject WScript.Shell
+Get-ChildItem $StartupDir -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
+    $sc = $wshCleanup.CreateShortcut($_.FullName)
+    $target = "$($sc.TargetPath) $($sc.Arguments)"
+    if (($target -match "logi-tray\.ps1" -or $target -match "logi-switch\.ps1") `
+            -and ($target -notlike "*$InstallDir*")) {
+        Write-Step "Oude opstartsnelkoppeling gevonden: $($_.FullName) -> uitgeschakeld"
+        Rename-Item $_.FullName "$($_.Name).disabled-by-openlogi-flow-install" -Force -ErrorAction SilentlyContinue
+    }
+}
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.Name -match "^(powershell|pwsh)(\.exe)?$" -and
+    ($_.CommandLine -match "logi-tray\.ps1" -or $_.CommandLine -match "logi-switch\.ps1") -and
+    ($_.CommandLine -notlike "*$InstallDir*")
+} | ForEach-Object {
+    Write-Step "Oud proces stoppen: PID $($_.ProcessId) ($($_.CommandLine))"
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+
 # --- Opstartsnelkoppeling ------------------------------------------------------
 Write-Step "Opstartsnelkoppeling aanmaken: $ShortcutPath"
 New-Item -ItemType Directory -Path $StartupDir -Force | Out-Null
