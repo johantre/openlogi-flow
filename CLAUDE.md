@@ -32,7 +32,14 @@ GitHub-remote (bestaat al, klaar om naar te pushen): `https://github.com/johantr
   Een Bolt-kanaal heet vaak alleen "Logitech Bolt receiver"; hernoemen doe je in OpenLogi
   (`can_rename` is true). **Uitgezocht (2026-12-03):** `openlogi api easy-switch --device
   "<ID>" --channel <N> --name "<NAAM>" --save`, met `<N>` het kanaal **1-gebaseerd** (zoals op
-  het apparaat zelf), niet 0-based zoals `host-switch`.
+  het apparaat zelf), niet 0-based zoals `host-switch`. **`--save` moet je hier net WEGLATEN**
+  — de API geeft zelf de fout "the device keeps Easy-Switch names itself; drop --save": de
+  naam wordt rechtstreeks in het apparaat (HID++) weggeschreven, niet in de agent-config.
+  Getest op een echte machine (2026-12-03): de nieuwe naam overleefde een echte herstart van
+  de OpenLogi-agent (quit + opnieuw opstarten) — een echte, blijvende wijziging, geen
+  schijnbare binnen-sessie-fictie. Het `"persistence": "not_saved"`-veld in de JSON-respons
+  slaat dus op iets anders (vermoedelijk agent-config, niet de HID++-naam) en is hier
+  misleidend; niet op afgaan, wel op testen.
 - De OpenLogi-agent moet draaien, anders: "could not connect to the running OpenLogi agent".
 - Flow-randdetectie werkt niet onder Wayland; over Bluetooth kwam het toetsenbord vaak niet
   mee; Flow over Bolt werkte goed (en leek weer goed te werken nadat de agent na een crash
