@@ -66,17 +66,27 @@ if (-not (Get-Command openlogi -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-$policy = Get-ExecutionPolicy -Scope CurrentUser
-if ($policy -eq "Restricted" -or $policy -eq "AllSigned") {
-    Write-Step "Execution policy voor CurrentUser wordt op RemoteSigned gezet"
+# Effectieve policy checken (Get-ExecutionPolicy zonder -Scope), niet enkel de letterlijke
+# CurrentUser-waarde: op een verse Windows-CLIENT-editie (Home/Pro/Enterprise, niet Server)
+# staan alle scopes standaard op "Undefined", en de effectieve policy is dan "Restricted" --
+# maar "Undefined" matcht niet met een check op "Restricted", dus zou dat stilzwijgend
+# overgeslagen worden terwijl nieuwe PowerShell-processen (de Taakplanner-taak, een nieuw
+# venster) toch geblokkeerd blijven. Gevonden op een echte machine: install.ps1 zelf liep
+# goed (gestart met -ExecutionPolicy Bypass, een tijdelijke process-override), maar de
+# Taakplanner-taak faalde nadien stil omdat de CurrentUser-policy nooit echt aangepast was.
+$effectivePolicy = Get-ExecutionPolicy
+if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
+    Write-Step "Effectieve execution policy is '$effectivePolicy' -> CurrentUser wordt op RemoteSigned gezet"
     try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop }
     catch { Write-Err "Kon execution policy niet aanpassen: $_"; exit 1 }
 }
-# Nooit aannemen dat het gelukt is: opnieuw opvragen en pas dan verder gaan.
-$policy = Get-ExecutionPolicy -Scope CurrentUser
-if ($policy -eq "Restricted" -or $policy -eq "AllSigned") {
-    Write-Err ("Execution policy staat nog op '$policy'. Zonder minstens RemoteSigned kan " +
-               "Windows de tray-/switch-scripts niet uitvoeren vanaf de snelkoppeling/taak.")
+$effectivePolicy = Get-ExecutionPolicy
+if ($effectivePolicy -eq "Restricted" -or $effectivePolicy -eq "AllSigned") {
+    Write-Err ("Effectieve execution policy staat nog op '$effectivePolicy'. Zonder minstens " +
+               "RemoteSigned kan Windows de tray-/switch-scripts niet uitvoeren vanaf de " +
+               "snelkoppeling/taak. Als 'Get-ExecutionPolicy -List' een Restricted/AllSigned " +
+               "MachinePolicy of UserPolicy toont, is dit via Group Policy afgedwongen en kan " +
+               "enkel een beheerder dit oplossen.")
     exit 1
 }
 

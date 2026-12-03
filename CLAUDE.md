@@ -140,11 +140,28 @@ namen overnemen).
   de gebruiker). Nieuwe tray-iconen landen soms nog in het "verborgen
   pictogrammen"-overflow-menu bij de klok — dat blijft Windows-gedrag, niet iets om op te
   lossen.
+- **Echte bug gevonden via de live-lock-test op de desktop (Windows 11 Pro, 2026-12-03):**
+  de Taakplanner-taak faalde stil (`LastTaskResult : 1`, geen nieuwe logregel). Manueel
+  dezelfde actie draaien gaf de echte oorzaak: "running scripts is disabled on this system".
+  `install.ps1` checkte enkel de letterlijke `Get-ExecutionPolicy -Scope CurrentUser`-waarde
+  tegen `"Restricted"`/`"AllSigned"`; op een verse Windows-CLIENT-editie (Home/Pro/Enterprise,
+  niet Server) staan alle scopes standaard op `"Undefined"`, en de EFFECTIEVE policy is dan
+  `"Restricted"` — maar `"Undefined"` matcht die letterlijke check niet, dus sloeg het script
+  `Set-ExecutionPolicy` stilzwijgend over. `install.ps1` zelf liep wel goed, want het was
+  gestart met `-ExecutionPolicy Bypass` (een tijdelijke process-scope-override die niet
+  blijft hangen voor latere processen zoals de Taakplanner-taak of een nieuw PowerShell-
+  venster). Fix: checkt nu `Get-ExecutionPolicy` zonder `-Scope` (de effectieve waarde) in
+  plaats van enkel `CurrentUser`. Dit verklaart meteen ook waarom dit niet op de ThinkPad
+  opviel: die had blijkbaar al een niet-Undefined CurrentUser-policy van eerder gebruik.
 
 ## Openstaande taken
 
 a. Live-lock-test op de Linux-machine: écht vergrendelen met de repo-versie van
    `logi-lock-watch.sh` actief, en controleren dat de apparaten echt naar host 0 gaan.
+a2. Live-lock-test op de desktop (Windows): eerste poging faalde door de execution-policy-bug
+    hierboven (fix is gepusht, nog niet herbevestigd). Nog te doen: `install.ps1` opnieuw
+    draaien op de desktop (pikt de fix mee via `git pull`), dan opnieuw vergrendelen en
+    controleren dat muis/toetsenbord nu wél naar host 0 (laptop) gaan.
 b. Installatiescripts testen op de echte machines:
    b.1. ✅ `install.sh` op de Linux-machine: gedaan (zie hierboven). Nog open: nagaan of de
         tray na een her-login (uitloggen/inloggen of reboot) blijft draaien.
