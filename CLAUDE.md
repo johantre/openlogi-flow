@@ -226,6 +226,11 @@ namen overnemen).
   is al de standaard brontekst-encoding). Nog te bevestigen op een echte machine: toont het
   potlood-teken nu correct, en is de `kopiëren`-tekst in `install.ps1`'s output nu ook juist?
 
+## Nog te bevestigen
+
+- `install.ps1 -Uninstall` (gefixt 2026-12-03: stopt nu ook de draaiende tray, niet enkel
+  snelkoppeling/taak/bestanden) — nog niet getest op een echte machine.
+
 ## Openstaande taken
 
 a. ✅ Live-lock-test op de Linux-machine (2026-12-03): werkte perfect, ook met Ctrl+Win.
