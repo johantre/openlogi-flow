@@ -218,9 +218,17 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    onbekend.
 1. Overige ongetest onderdelen (Windows) op echte machines testen en fouten herstellen.
 2. ✅ Desktop (Windows, Bluetooth): bevestigd dat switchen van/naar de Linux-machine werkt
-   (zie b.3). Nog open: eventueel afsluiten (gebeurtenis 1074 in het System-log) afhandelen.
-3. Herstart-tests: systemd user-services op Linux (overleven een her-login/reboot), autostart
-   op Windows, en OpenLogi-autostart op Windows.
+   (zie b.3). Afsluiten/herstarten (gebeurtenis 1074) onderzocht, geen actie nodig: na een
+   herstart blijven muis/toetsenbord gewoon op de desktop staan — er is geen shutdown-trigger
+   gebouwd, enkel een lock-trigger. Gebruiker merkt terecht op: OpenLogi zelf heeft geen
+   "thuiskanaal bij lock/afsluiten"-concept in zijn instellingen; dat is precies waarom dit
+   project bestaat.
+3. ✅ Herstart-test op Windows (desktop, 2026-12-03): na een echte herstart overleefde de
+   Taakplanner-taak (`State: Ready`) en startte de tray automatisch op via de Startup-
+   snelkoppeling (bevestigd via `Get-CimInstance Win32_Process` én zichtbaar in de systray) —
+   geen handmatige actie nodig. Linux-kant (systemd user-services) niet herbevestigd, maar
+   niets daar is gewijzigd sinds de eerdere, al geslaagde installatietest (zie b.1). OpenLogi-
+   autostart op Windows zelf (niet onze eigen tray) blijft ongetest.
 4. Uitzoeken of OpenLogi een commando heeft om kanalen te hernoemen (`openlogi api --help`).
 5. Eventueel bugs melden bij OpenLogi (Flow en Bluetooth, Flow en Wayland).
 
