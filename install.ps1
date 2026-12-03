@@ -14,7 +14,7 @@
 # script draait zelf als gewone gebruiker (de tray hoort geen adminrechten te hebben), en
 # start voor enkel die ene stap een kort, apart elevated subproces (UAC-popup) via
 # -RegisterTaskOnly. Weiger je die popup, dan wordt enkel die stap overgeslagen.
-param([switch]$Uninstall, [switch]$RegisterTaskOnly)
+param([switch]$Uninstall, [switch]$RegisterTaskOnly, [switch]$UnregisterTaskOnly)
 
 $RepoDir    = $PSScriptRoot
 $InstallDir = Join-Path $env:LOCALAPPDATA "openlogi-flow"
@@ -49,6 +49,17 @@ if ($RegisterTaskOnly) {
     }
 }
 
+if ($UnregisterTaskOnly) {
+    # Zelfde reden als -RegisterTaskOnly hierboven: enkel bedoeld om door onszelf, elevated,
+    # aangeroepen te worden voor deze ene stap.
+    try {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
+        exit 0
+    } catch {
+        exit 1
+    }
+}
+
 if ($Uninstall) {
     Write-Step "openlogi-flow verwijderen"
     $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -59,8 +70,21 @@ if ($Uninstall) {
         $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
     Remove-Item -Path $ShortcutPath -ErrorAction SilentlyContinue
-    try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop }
-    catch { Write-Warn "Kon Taakplanner-taak '$TaskName' niet verwijderen (bestond ze wel?): $_" }
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        try {
+            Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
+        } catch {
+            Write-Step "Taakplanner-taak verwijderen vereist elevatie (vraagt zo nodig om toestemming)"
+            try {
+                $proc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -UnregisterTaskOnly" -Verb RunAs -Wait -PassThru -ErrorAction Stop
+                if ($proc.ExitCode -ne 0 -or (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {
+                    Write-Warn "Kon Taakplanner-taak '$TaskName' niet verwijderen. Verwijder ze manueel via Taakplanner."
+                }
+            } catch {
+                Write-Warn "De UAC-aanvraag om de Taakplanner-taak te verwijderen is geweigerd of mislukt: $_. Verwijder ze manueel via Taakplanner."
+            }
+        }
+    }
     Remove-Item -Path $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Step "Klaar. Je configuratiebestand (%APPDATA%\logi-switch\config.json) is NIET verwijderd."
     exit 0
