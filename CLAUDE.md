@@ -210,6 +210,18 @@ namen overnemen).
   `windows/logi-switch.ps1`: eerst volledig inlezen in het geheugen, dan pas schrijven. De
   Linux-kant (`linux/logi-switch.sh`) had dit niet — die gebruikt al tijdelijk bestand +
   atomic `mv`.
+- **Echte bug gevonden bij het testen van de nieuwe hernoem-feature:** het ✏-teken in het
+  Windows-tray-menu toonde `âœ` (mojibake) in plaats van een potlood. Oorzaak: Windows
+  PowerShell 5.1 leest een `.ps1`-bestand zonder UTF-8-BOM met de verkeerde codepage (CP1252),
+  dus elk niet-ASCII-teken in het bestand wordt fout ingelezen — niet enkel een
+  schermweergave-kwestie, de STRING zelf klopt dan al niet meer in het geheugen. Dit verklaart
+  ook met terugwerkende kracht de eerder als "gewoon een console-ding" afgedane
+  `"kopiÃ«ren"`-output van `install.ps1`: dat was dezelfde bug. Fix: een UTF-8-BOM toegevoegd
+  aan `install.ps1`, `windows/logi-tray.ps1` en `windows/logi-switch.ps1` (de enige
+  `.ps1`-bestanden met niet-ASCII-tekens). **Nooit BOM toevoegen aan `.sh`/`.py`-bestanden**
+  — dat breekt de shebang-regel bij bash-scripts en is bij Python sowieso niet nodig (UTF-8
+  is al de standaard brontekst-encoding). Nog te bevestigen op een echte machine: toont het
+  potlood-teken nu correct, en is de `kopiëren`-tekst in `install.ps1`'s output nu ook juist?
 
 ## Openstaande taken
 

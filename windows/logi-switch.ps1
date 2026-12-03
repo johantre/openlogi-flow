@@ -1,4 +1,4 @@
-# Zet alle actieve Logitech-apparaten (muis, toetsenbord) over naar een andere computer.
+﻿# Zet alle actieve Logitech-apparaten (muis, toetsenbord) over naar een andere computer.
 #
 # Gebruik:  logi-switch.ps1 [-TargetHost <n>]
 #   <n> is het nul-gebaseerde Easy-Switch-kanaal: 0 = kanaal 1, 1 = kanaal 2, 2 = kanaal 3.

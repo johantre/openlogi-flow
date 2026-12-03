@@ -1,4 +1,4 @@
-# Tray-icoon voor Windows om muis en toetsenbord naar een andere computer te zetten.
+﻿# Tray-icoon voor Windows om muis en toetsenbord naar een andere computer te zetten.
 #
 # Het menu wordt opgebouwd uit de Easy-Switch-kanalen van het apparaat zelf
 # (`openlogi api easy-switch`): de namen komen uit het apparaat, het kanaal waarop je nu zit

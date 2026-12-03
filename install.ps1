@@ -1,4 +1,4 @@
-# Installeert openlogi-flow: kopieert de scripts naar een vaste plek, zet een
+﻿# Installeert openlogi-flow: kopieert de scripts naar een vaste plek, zet een
 # opstartsnelkoppeling en (optioneel) een Taakplanner-taak voor "bij vergrendelen".
 #
 # Gebruik:
