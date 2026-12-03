@@ -51,7 +51,17 @@ GitHub-remote (bestaat al, klaar om naar te pushen): `https://github.com/johantr
 
 - Apparaten dynamisch (online + easy_switch, dubbele namen eruit). Niets hardgecodeerd.
 - Bestemmingen dynamisch uit `api easy-switch` van één bronapparaat (muis eerst). Het huidige
-  kanaal wordt weggelaten. Namen worden overgenomen van Logi; geen eigen naamlaag.
+  kanaal wordt weggelaten. Namen worden overgenomen van Logi; geen eigen naamlaag. Kanalen
+  hernoemen kan rechtstreeks vanuit beide trays (✏-item naast elke host): dat schrijft de
+  naam via `openlogi api easy-switch --channel --name` (bewust zonder `--save`) rechtstreeks
+  op het apparaat zelf, dus zonder een eigen naamlaag te introduceren — de naam blijft
+  gewoon van het apparaat komen, wij geven enkel een manier om die te wijzigen. Bevestigd op
+  een echte machine (2026-12-03) dat OpenLogi's eigen GUI dit niet aanbiedt, en dat de
+  wijziging blijvend is en overal zichtbaar waar hetzelfde apparaat gezien wordt. UX-keuze
+  (gebruiker koos expliciet): een apart klein dialoogvenster met één tekstveld (Enter = OK =
+  hernoemen, Escape = annuleren), geen inline-bewerkbaar menu-item — dat laatste kan wel,
+  maar vraagt custom-controls in beide GUI-frameworks (WinForms `ToolStripControlHost`, GTK
+  `Gtk.Entry` in het menu) voor relatief weinig meerwaarde.
 - Configuratie is optioneel en bevat alleen `home` (hostnummer voor vergrendelen, standaard 0).
 - Een gedeeltelijke overstap (muis wel, toetsenbord niet) lost de gebruiker op met de
   Easy-Switch-knop op het apparaat; geen code voor nodig.

@@ -2,7 +2,11 @@
 #
 # Het menu wordt opgebouwd uit de Easy-Switch-kanalen van het apparaat zelf
 # (`openlogi api easy-switch`): de namen komen uit het apparaat, het kanaal waarop je nu zit
-# wordt weggelaten. Wil je een andere naam, hernoem het kanaal dan in OpenLogi.
+# wordt weggelaten. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item naast
+# elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
+# `openlogi api easy-switch --channel --name` (bevestigd op een echte machine dat dit blijvend
+# is, ook zichtbaar vanop andere computers die hetzelfde apparaat zien -- de naam zit op het
+# apparaat, niet in OpenLogi's eigen configuratie, en OpenLogi's GUI biedt dit zelf niet aan).
 #
 # Vereist: openlogi in het zoekpad, met een draaiende OpenLogi-agent.
 
@@ -22,10 +26,69 @@ function Get-Targets {
         foreach ($ch in $info.channels) {
             if (-not $ch.paired -or $ch.channel -eq $info.current_channel) { continue }
             $name = if ($ch.name) { $ch.name } else { "Kanaal $($ch.channel)" }
-            [pscustomobject]@{ Host = $ch.channel - 1; Name = $name }   # host is nul-gebaseerd
+            [pscustomobject]@{
+                Host     = $ch.channel - 1   # host is nul-gebaseerd
+                Name     = $name
+                Channel  = $ch.channel       # kanaal is EEN-gebaseerd (zoals op het apparaat)
+                DeviceId = $dev.id
+            }
         }
     } catch {
         @()
+    }
+}
+
+function Show-RenameDialog([string]$CurrentName) {
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = "Kanaal hernoemen"
+    $form.Size = New-Object System.Drawing.Size(300, 130)
+    $form.StartPosition = "CenterScreen"
+    $form.FormBorderStyle = "FixedDialog"
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.TopMost = $true
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = "Nieuwe naam (max 24 tekens):"
+    $label.AutoSize = $true
+    $label.Location = New-Object System.Drawing.Point(10, 15)
+    $form.Controls.Add($label)
+
+    $textbox = New-Object System.Windows.Forms.TextBox
+    $textbox.Text = $CurrentName
+    $textbox.MaxLength = 24
+    $textbox.Width = 260
+    $textbox.Location = New-Object System.Drawing.Point(10, 40)
+    $form.Controls.Add($textbox)
+
+    $okButton = New-Object System.Windows.Forms.Button
+    $okButton.Text = "OK"
+    $okButton.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $okButton.Location = New-Object System.Drawing.Point(115, 70)
+    $form.Controls.Add($okButton)
+    $form.AcceptButton = $okButton   # Enter in het tekstveld = OK, geen switch
+
+    $cancelButton = New-Object System.Windows.Forms.Button
+    $cancelButton.Text = "Annuleren"
+    $cancelButton.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $cancelButton.Location = New-Object System.Drawing.Point(195, 70)
+    $form.Controls.Add($cancelButton)
+    $form.CancelButton = $cancelButton   # Escape = Annuleren
+
+    $form.Add_Shown({ $textbox.Focus(); $textbox.SelectAll() })
+
+    if ($form.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+        return $textbox.Text.Trim()
+    }
+    return $null
+}
+
+function Invoke-Rename($Target) {
+    $newName = Show-RenameDialog $Target.Name
+    if ($newName -and $newName -ne $Target.Name) {
+        # Bewust GEEN --save: het apparaat bewaart Easy-Switch-namen zelf (OpenLogi's eigen
+        # foutmelding als je --save wel meegeeft: "the device keeps Easy-Switch names itself").
+        & openlogi api easy-switch --device $Target.DeviceId --channel $Target.Channel --name $newName | Out-Null
     }
 }
 
@@ -59,6 +122,10 @@ $menu.Add_Opening({
         $item = $sender.Items.Add("Naar $($t.Name)")
         $item.Tag = $t.Host
         $item.Add_Click({ param($s, $a) & $switchScript -TargetHost ([int]$s.Tag) })
+
+        $renameItem = $sender.Items.Add("✏ $($t.Name) hernoemen...")
+        $renameItem.Tag = $t
+        $renameItem.Add_Click({ param($s, $a) Invoke-Rename $s.Tag })
     }
     $quit = $sender.Items.Add("Afsluiten")
     $quit.Add_Click({ $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })

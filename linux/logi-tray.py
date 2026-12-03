@@ -3,7 +3,11 @@
 
 Het menu wordt opgebouwd uit de Easy-Switch-kanalen van het apparaat zelf
 (`openlogi api easy-switch`): de namen komen uit het apparaat, het kanaal waarop je nu zit
-wordt weggelaten. Wil je een andere naam, hernoem het kanaal dan in OpenLogi.
+wordt weggelaten. Een kanaal hernoemen kan rechtstreeks via dit menu (het potlood-item naast
+elke host): dat schrijft de naam rechtstreeks op het apparaat zelf weg via
+`openlogi api easy-switch --channel --name` (bevestigd op een echte machine dat dit blijvend
+is, ook zichtbaar vanop andere computers die hetzelfde apparaat zien -- de naam zit op het
+apparaat, niet in OpenLogi's eigen configuratie, en OpenLogi's GUI biedt dit zelf niet aan).
 """
 import json
 import os
@@ -48,7 +52,7 @@ def source_device():
 
 
 def targets():
-    """Lijst van (hostnummer, naam) voor alle gekoppelde kanalen behalve het huidige."""
+    """Lijst van kanaalinfo-dicts voor alle gekoppelde kanalen behalve het huidige."""
     device = source_device()
     if device is None:
         return []
@@ -61,7 +65,14 @@ def targets():
         if not channel.get("paired") or channel["channel"] == info["current_channel"]:
             continue
         name = channel.get("name") or f"Kanaal {channel['channel']}"
-        result.append((channel["channel"] - 1, name))  # host is nul-gebaseerd
+        result.append(
+            {
+                "host": channel["channel"] - 1,  # host is nul-gebaseerd
+                "name": name,
+                "channel": channel["channel"],  # kanaal is EEN-gebaseerd (zoals op het apparaat)
+                "device_id": device["id"],
+            }
+        )
     return result
 
 
@@ -69,16 +80,65 @@ def switch(host):
     subprocess.run([SWITCH, str(host)])
 
 
-def build_menu(items):
+def rename(device_id, channel, current_name):
+    """Toon het hernoem-dialoogvenster en pas de naam aan. Geeft True terug bij een wijziging."""
+    dialog = Gtk.Dialog(title="Kanaal hernoemen", flags=0)
+    dialog.add_buttons("Annuleren", Gtk.ResponseType.CANCEL, "OK", Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+
+    box = dialog.get_content_area()
+    box.set_spacing(6)
+    box.set_border_width(10)
+    label = Gtk.Label(label="Nieuwe naam (max 24 tekens):", xalign=0)
+    box.add(label)
+    entry = Gtk.Entry()
+    entry.set_text(current_name)
+    entry.set_max_length(24)
+    entry.set_activates_default(True)  # Enter in het veld = OK, geen switch
+    box.add(entry)
+    dialog.show_all()
+
+    response = dialog.run()
+    new_name = entry.get_text().strip() if response == Gtk.ResponseType.OK else None
+    dialog.destroy()
+
+    if not new_name or new_name == current_name:
+        return False
+    # Bewust GEEN --save: het apparaat bewaart Easy-Switch-namen zelf (OpenLogi's eigen
+    # foutmelding als je --save wel meegeeft: "the device keeps Easy-Switch names itself").
+    subprocess.run(
+        [
+            "openlogi", "api", "easy-switch",
+            "--device", device_id,
+            "--channel", str(channel),
+            "--name", new_name,
+        ]
+    )
+    return True
+
+
+def build_menu(items, on_renamed):
     menu = Gtk.Menu()
     if not items:
         empty = Gtk.MenuItem(label="Geen verbonden apparaten gevonden")
         empty.set_sensitive(False)
         menu.append(empty)
-    for host, name in items:
-        entry = Gtk.MenuItem(label=f"Naar {name}")
-        entry.connect("activate", lambda _w, h=host: switch(h))
-        menu.append(entry)
+    for item in items:
+        host, name = item["host"], item["name"]
+        channel, device_id = item["channel"], item["device_id"]
+
+        switch_entry = Gtk.MenuItem(label=f"Naar {name}")
+        switch_entry.connect("activate", lambda _w, h=host: switch(h))
+        menu.append(switch_entry)
+
+        rename_entry = Gtk.MenuItem(label=f"✏ {name} hernoemen...")
+        rename_entry.connect(
+            "activate",
+            lambda _w, d=device_id, c=channel, n=name: on_renamed()
+            if rename(d, c, n)
+            else None,
+        )
+        menu.append(rename_entry)
     quit_item = Gtk.MenuItem(label="Afsluiten")
     quit_item.connect("activate", lambda _w: Gtk.main_quit())
     menu.append(quit_item)
@@ -94,11 +154,11 @@ def main():
 
     state = {"items": None}
 
-    def refresh():
+    def refresh(force=False):
         items = targets()
-        if items != state["items"]:  # alleen herbouwen bij een wijziging
+        if force or items != state["items"]:  # alleen herbouwen bij een wijziging
             state["items"] = items
-            indicator.set_menu(build_menu(items))
+            indicator.set_menu(build_menu(items, lambda: refresh(force=True)))
         return True  # timer blijft lopen
 
     refresh()
