@@ -61,7 +61,10 @@ GitHub-remote (bestaat al, klaar om naar te pushen): `https://github.com/johantr
   (gebruiker koos expliciet): een apart klein dialoogvenster met één tekstveld (Enter = OK =
   hernoemen, Escape = annuleren), geen inline-bewerkbaar menu-item — dat laatste kan wel,
   maar vraagt custom-controls in beide GUI-frameworks (WinForms `ToolStripControlHost`, GTK
-  `Gtk.Entry` in het menu) voor relatief weinig meerwaarde.
+  `Gtk.Entry` in het menu) voor relatief weinig meerwaarde. Getest en werkt (2026-12-03): Enter
+  hernoemt, Escape annuleert zonder wijziging. Gebruiker vroeg nadien ook een gesplitste rij
+  ("Naar X" + potloodje op dezelfde lijn, twee klikzones) — bewust niet gebouwd, zelfde reden
+  (custom-control-complexiteit op beide platformen voor weinig meerwaarde).
 - Configuratie is optioneel en bevat alleen `home` (hostnummer voor vergrendelen, standaard 0).
 - Een gedeeltelijke overstap (muis wel, toetsenbord niet) lost de gebruiker op met de
   Easy-Switch-knop op het apparaat; geen code voor nodig.
