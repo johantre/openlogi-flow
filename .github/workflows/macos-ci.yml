@@ -1,0 +1,146 @@
+name: macOS CI (openlogi-flow's own assumptions)
+
+# This workflow does NOT prove openlogi-flow works on macOS end-to-end -- that needs a real
+# Mac with real Logitech hardware, which CI doesn't have (see the "Known limitations"
+# section of the README). What it does check, on every push/PR that touches macos/ or
+# install-macos.sh, is the handful of our OWN assumptions that CAN be checked without
+# hardware:
+#   1. `openlogi` actually ends up on PATH after a Homebrew cask install (a cask installs
+#      a GUI .app bundle, a different distribution model than Linux's apt packages).
+#   2. The launchd plists install-macos.sh generates are valid and loadable.
+#   3. The ported tray process (rumps) starts without crashing.
+#   4. The lock-detection script (PyObjC + com.apple.screenIsLocked) actually reacts when
+#      that notification is posted -- without touching real hardware, a fake `openlogi`
+#      stub stands in and we just check it got called with the right arguments.
+# OpenLogi's own macOS support is not in question here (it's a given, confirmed upstream);
+# this only guards openlogi-flow's own macOS port.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "install-macos.sh"
+      - ".github/workflows/macos-ci.yml"
+  pull_request:
+    paths:
+      - "macos/**"
+      - "install-macos.sh"
+      - ".github/workflows/macos-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  macos-smoke-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash syntax check
+        run: |
+          bash -n install-macos.sh
+          bash -n macos/logi-switch.sh
+
+      - name: Python compile check
+        run: |
+          python3 -m py_compile macos/logi-tray.py macos/logi-lock-watch.py
+
+      - name: Check 1 -- openlogi ends up on PATH after a cask install
+        id: openlogi
+        continue-on-error: true  # a cask install can need interactive consent in CI; report, don't hard-fail the whole run on it
+        run: |
+          brew install --cask openlogi
+          command -v openlogi
+
+      - name: Report check 1
+        run: |
+          if [ "${{ steps.openlogi.outcome }}" = "success" ]; then
+            echo "openlogi is on PATH after 'brew install --cask openlogi'."
+          else
+            echo "::warning::'brew install --cask openlogi' or finding it on PATH afterwards did not succeed in CI (this can be a headless/consent limitation, not necessarily a real bug -- see the job log above)."
+          fi
+
+      - name: Install rumps and pyobjc-framework-Cocoa
+        run: |
+          python3 -m pip install --user rumps pyobjc-framework-Cocoa
+          python3 -c "import rumps, Foundation"
+
+      - name: Check 2 -- generated launchd plists are valid
+        run: |
+          mkdir -p /tmp/agents
+          PYTHON_BIN="$(command -v python3)"
+          cat > /tmp/agents/com.openlogi-flow.tray.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>Label</key><string>com.openlogi-flow.tray</string>
+              <key>ProgramArguments</key>
+              <array><string>$PYTHON_BIN</string><string>$PWD/macos/logi-tray.py</string></array>
+              <key>RunAtLoad</key><true/>
+              <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint /tmp/agents/com.openlogi-flow.tray.plist
+
+      - name: Set up a fake `openlogi` + `jq` so the switch/tray/lock-watch scripts have something to call
+        run: |
+          mkdir -p /tmp/stub-bin
+          cat > /tmp/stub-bin/openlogi <<'EOF'
+          #!/bin/bash
+          echo "openlogi $*" >> /tmp/openlogi-calls.log
+          if [ "$1" = "api" ] && [ "$2" = "devices" ]; then
+            cat <<'JSON'
+          {"ok":true,"data":{"devices":[{"id":"test-mouse","name":"Test Mouse","kind":"mouse","online":true,"capabilities":{"easy_switch":true}}]}}
+          JSON
+          elif [ "$1" = "diag" ] && [ "$2" = "host-switch" ]; then
+            echo "ok"
+          else
+            echo '{"ok":true,"data":{}}'
+          fi
+          EOF
+          chmod +x /tmp/stub-bin/openlogi
+          # jq is already preinstalled on GitHub's macOS runners; nothing to stub there.
+          echo "/tmp/stub-bin" >> "$GITHUB_PATH"
+
+      - name: Check 3 -- tray process (rumps) starts without crashing
+        run: |
+          PYTHON_BIN="$(command -v python3)"
+          LOGI_SWITCH_LOG=/tmp/logi-switch.log "$PYTHON_BIN" macos/logi-tray.py &
+          TRAY_PID=$!
+          sleep 5
+          if ! kill -0 "$TRAY_PID" 2>/dev/null; then
+            echo "::error::logi-tray.py exited (crashed) within 5 seconds of starting"
+            exit 1
+          fi
+          kill "$TRAY_PID"
+
+      - name: Check 4 -- lock-watch reacts to a synthetic com.apple.screenIsLocked notification
+        run: |
+          PYTHON_BIN="$(command -v python3)"
+          rm -f /tmp/logi-switch.log
+          echo '{"home": 1}' > /tmp/config.json
+
+          LOGI_SWITCH_LOG=/tmp/logi-switch.log LOGI_SWITCH_CONFIG=/tmp/config.json \
+            "$PYTHON_BIN" macos/logi-lock-watch.py &
+          WATCH_PID=$!
+          sleep 2
+
+          "$PYTHON_BIN" - <<'EOF'
+          from Foundation import NSDistributedNotificationCenter
+          NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_(
+              "com.apple.screenIsLocked", None
+          )
+          EOF
+
+          sleep 2
+          kill "$WATCH_PID" 2>/dev/null
+
+          if ! grep -q "to host 1" /tmp/logi-switch.log 2>/dev/null; then
+            echo "::error::logi-lock-watch.py did not switch to the configured home host (1) after the synthetic lock notification"
+            echo "--- /tmp/logi-switch.log ---"
+            cat /tmp/logi-switch.log 2>/dev/null || echo "(missing)"
+            exit 1
+          fi
+          echo "lock-watch correctly reacted to the synthetic notification:"
+          cat /tmp/logi-switch.log

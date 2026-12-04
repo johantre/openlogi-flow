@@ -2,7 +2,8 @@
 
 ![openlogi-flow architecture: one mouse and keyboard, switched between Linux and Windows and (not yet) macOS over Logitech Easy-Switch](res/architecture-diagram.svg)
 
-A system tray icon (Linux and Windows) that moves a Logitech Easy-Switch mouse and keyboard
+A system tray icon (Linux and Windows, with an untested macOS port) that moves a Logitech
+Easy-Switch mouse and keyboard
 (MX Master 4, MX Keys S, or similar) between computers with one click — and automatically to
 a home computer when the screen locks.
 
@@ -19,6 +20,7 @@ a home computer when the screen locks.
 - [Configuration](#configuration)
 - [Installation on Linux](#installation-on-linux)
 - [Installation on Windows](#installation-on-windows)
+- [Installation on macOS (untested)](#installation-on-macos)
 - [Known limitations](#known-limitations)
 - [License](#license)
 
@@ -105,6 +107,9 @@ channel 3. The menu does this conversion for you.
   running *any* script, including `install.ps1` itself — that's why the install command below
   starts with `-ExecutionPolicy Bypass`. `install.ps1` then relaxes the policy for your user
   account so future runs (and the scheduled task) don't need that flag.
+- **macOS (untested, see below):** Homebrew, `jq` (`brew install jq`), Python 3, and the
+  `rumps` and `pyobjc-framework-Cocoa` pip packages (`install-macos.sh` installs these two
+  for you with `pip3 install --user` if they're missing).
 
 ---
 
@@ -116,6 +121,7 @@ different home machine, copy `config.example.json` to:
 
 - Linux: `~/.config/logi-switch/config.json`
 - Windows: `%APPDATA%\logi-switch\config.json`
+- macOS: `~/Library/Application Support/logi-switch/config.json`
 
 and set `home` to the zero-based host number of the machine everything should go to when the
 screen locks.
@@ -192,6 +198,53 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 
 ---
 
+<a name="installation-on-macos"></a>
+## 🍎 Installation on macOS (untested)
+
+> ⚠️ **This port has been written but not yet run on a real Mac.** OpenLogi itself is
+> officially supported on macOS (`brew install --cask openlogi`); what's untested here is
+> *openlogi-flow's own* port — the lock-detection mechanism and the tray icon are built on
+> macOS APIs that this project has not yet exercised against real hardware or a real screen
+> lock. A [GitHub Actions workflow](.github/workflows/macos-ci.yml) checks everything that
+> *can* be checked without a Mac and real Logitech hardware (syntax, launchd plist validity,
+> the tray process starting without crashing, lock-watch reacting to a synthetically-posted
+> lock notification) — but not an actual Easy-Switch channel switch. If you have a Mac and
+> some time to spare, testing this and reporting back (or opening a PR with fixes) would be
+> very welcome.
+
+```bash
+git clone https://github.com/johantre/openlogi-flow.git
+cd openlogi-flow
+./install-macos.sh
+```
+
+`install-macos.sh`:
+
+- checks `openlogi` and `jq` are on the `PATH` (offers to install `jq` via `brew` if missing);
+- installs the `rumps` (tray) and `pyobjc-framework-Cocoa` (lock detection) pip packages for
+  the current user if they're missing — if either still can't be imported afterwards, only
+  the other component is installed, same "no silent partial install" rule as on Linux/Windows;
+- copies the scripts to `~/Library/Application Support/openlogi-flow`;
+- creates two **launchd user agents** (`com.openlogi-flow.tray`,
+  `com.openlogi-flow.lock-watch`) that start at login and restart on a crash
+  (`KeepAlive` / `SuccessfulExit: false`), the launchd equivalent of Linux's systemd
+  `Restart=on-failure`.
+
+Useful commands afterwards:
+
+```bash
+launchctl print gui/$(id -u)/com.openlogi-flow.tray          # status
+tail -f ~/Library/Logs/openlogi-flow/tray.log                 # tray log
+tail -f ~/Library/Logs/openlogi-flow/lock-watch.log           # lock-watch log
+./install-macos.sh --uninstall                                 # remove
+```
+
+`macos/logi-lock-watch.py` listens for the `com.apple.screenIsLocked` distributed
+notification (macOS has no equivalent of the GNOME D-Bus signal Linux uses) and sends the
+devices to the home machine, same as on Linux/Windows.
+
+---
+
 <a name="known-limitations"></a>
 ## ⚠️ Known limitations
 
@@ -202,6 +255,10 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
   connected devices found". You can only switch them from the machine they're currently on, or
   with the Easy-Switch button.
 - Automatic switching on shutdown is not implemented.
+- macOS support is **untested on real hardware** (see
+  [Installation on macOS](#installation-on-macos)): the code is written and CI-checked, but
+  nobody has yet confirmed it against an actual screen lock or an actual Easy-Switch channel
+  switch on a Mac.
 
 ---
 

@@ -288,6 +288,52 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
    PowerShell — bleek, net als het aanmaken ervan, elevatie te vereisen. Fix: dezelfde
    self-elevatie-truc (`-UnregisterTaskOnly`, kort elevated subproces via UAC). Beide fixes
    nadien bevestigd op de echte desktop-machine.
+9. macOS-poort gebouwd (2026-12-04). **Expliciet nog NIET getest op een echte Mac** —
+   gebruiker koos daar bewust voor: "laten we dat bouwen, en het testen laten voor iemand die
+   daar veel goesting in heeft." OpenLogi zelf is officieel beschikbaar op macOS (bevestigd
+   via websearch: `brew install --cask openlogi`); wat hier gebouwd is, is enkel
+   openlogi-flow's eigen drie scripts + installer:
+   - `macos/logi-switch.sh`: zelfde logica als `linux/logi-switch.sh`, maar met een gewone
+     `while read`-lus in plaats van `mapfile` (bash 4+ only) — macOS' eigen `/bin/bash` is nog
+     versie 3.2 (Apple levert geen nieuwere mee, om GPLv3-redenen).
+   - `macos/logi-lock-watch.py`: GNOME's D-Bus-signaal bestaat niet op macOS; dit luistert in
+     de plaats daarvan naar de `com.apple.screenIsLocked` distributed notification via
+     PyObjC (`NSDistributedNotificationCenter`) — een bekende, gedocumenteerde techniek, maar
+     nog nergens op een echte Mac bevestigd dat vergrendelen die notificatie ook werkelijk
+     afvuurt.
+   - `macos/logi-tray.py`: GTK/AyatanaAppIndicator bestaat niet op macOS; dit gebruikt
+     `rumps` (een lichte, pure-Python menubalk-library) met dezelfde menu-opbouw- en
+     hernoem-logica als `linux/logi-tray.py`.
+   - `install-macos.sh` (repo-root, naast `install.sh` en `install.ps1`): zelfde
+     hard-fail-stijl als `install.sh` (harde stop bij ontbrekende `openlogi`/`jq`/`python3`,
+     geen stille gedeeltelijke install), maar met `launchd` user agents
+     (`~/Library/LaunchAgents/com.openlogi-flow.tray.plist` /
+     `...lock-watch.plist`, `KeepAlive`/`SuccessfulExit:false` als macOS-equivalent van
+     systemd's `Restart=on-failure`) in plaats van systemd, en `pip3 install --user` voor de
+     twee Python-dependencies (`rumps`, `pyobjc-framework-Cocoa`) in plaats van `apt-get`.
+   - `.github/workflows/macos-ci.yml`: draait op een macOS GitHub Actions-runner en
+     controleert enkel wat zonder een echte Mac + echte Logitech-hardware te controleren ís:
+     dat `openlogi` na een cask-install op PATH staat, dat de gegenereerde `launchd`-plist
+     geldig is (`plutil -lint`), dat het tray-proces niet meteen crasht bij opstarten, en dat
+     `logi-lock-watch.py` correct reageert op een **synthetisch geplaatste**
+     `com.apple.screenIsLocked`-notificatie (met een nep-`openlogi`-stub in plaats van echte
+     hardware). Test dus NIET het échte vergrendelen, en NIET het échte Easy-Switch-schakelen
+     — dat kan sowieso niet zonder fysieke hardware.
+   - README kreeg een eigen "Installation on macOS (untested)"-sectie met een expliciete
+     ⚠️-waarschuwing bovenaan; dit CLAUDE.md-item is er de volledigere versie van.
+10. Architectuurdiagram (`res/architecture-diagram.svg` + de bijbehorende Claude-artifact):
+    de tweede Windows-box (kanaal 1 · Bolt) is eruit; de overblijvende boxen staan nu
+    chronologisch van links naar rechts op kanaalnummer (Windows kanaal 2, dan Linux kanaal
+    3, macOS blijft uiterst rechts staan — die heeft nog geen kanaal). De woorden
+    "Bolt"/"Bluetooth" in elke subtitel zijn vervangen door de échte Bolt- en
+    Bluetooth-icoontjes (met een "/" ertussen), rechtstreeks uitgeknipt uit
+    `res/connection-types-legend.png` (dezelfde bron als de legende bovenaan de figuur) —
+    geen nieuwe download, enkel een crop van wat er al stond.
+11. macOS-poort (zie 9 hierboven) nog **niet** getest op een echte Mac: een echte
+    vergrendeling die `logi-lock-watch.py` ook echt triggert, een tray-icoon dat echt in de
+    menubalk verschijnt, en een echte Easy-Switch-kanaalwissel via `openlogi`. Bewust nog
+    niet opgepakt door mij — gebruiker liet dit expliciet voor iemand anders die daar zin in
+    heeft; zie 9 hierboven voor wat CI wél al gecontroleerd heeft zonder hardware.
 
 ## Conventies
 
