@@ -1,5 +1,7 @@
 # 🖱️ openlogi-flow
 
+![openlogi-flow architecture: one mouse and keyboard, switched between Linux, two Windows machines and (not yet) macOS over Logitech Easy-Switch](res/architecture-diagram.svg)
+
 A system tray icon (Linux and Windows) that moves a Logitech Easy-Switch mouse and keyboard
 (MX Master 4, MX Keys S, or similar) between computers with one click — and automatically to
 a home computer when the screen locks.

@@ -1,0 +1,108 @@
+# Prompt: openlogi-flow architecture diagram
+
+This is the brief that produced `architecture-diagram.svg` in this folder, so it can be
+regenerated (by Claude or another model) if the project changes shape. It assumes an
+SVG-capable chat/artifact environment with `connection-types-legend.png`, `mx-keys-s.webp`,
+`mx-master-4.webp` and `openlogi-icon.png` (this same folder) available to read.
+
+## What to draw
+
+One schematic figure, no surrounding prose, showing: a single Logitech mouse and keyboard
+that pairs with only **one** machine's Easy-Switch channel at a time, with every real machine
+running its own local OpenLogi agent + API, and openlogi-flow adding a tray icon on top of
+that which tells the currently-active machine's OpenLogi API to switch the device to a
+different channel.
+
+Top to bottom:
+
+1. **Title** — "openlogi-flow", with a one-line subtitle: "one mouse & keyboard, switched
+   between machines over Logitech Easy-Switch".
+2. **Connection-type legend** — `connection-types-legend.png` (HID++ / Bolt / Unifying /
+   Bluetooth / USB icons), cropped tight to its content, placed above the device photos so
+   a reader knows what interfaces are possible. No separate text needed for this — the image
+   carries it, so the caption below the devices must *not* repeat "(Bolt or Bluetooth)" or
+   similar.
+3. **Device photos** — `mx-keys-s.webp` (keyboard) and `mx-master-4.webp` (mouse), each
+   trimmed to its content and with its near-white background made transparent, placed side
+   by side. Keep the mouse's displayed height equal to the keyboard's (not its real-world
+   proportion to the keyboard) so the pair reads as one evenly-sized group. Render both at
+   reduced opacity (~0.6) — at full strength these dark product photos visually dominate the
+   rest of the (line-art) figure; dimmed, they read as supporting imagery instead. One small
+   caption under them: "MX Keys S + MX Master 4 — paired via Easy-Switch".
+4. **Fan-out lines** from the device cluster down to four machine boxes: one solid, in the
+   one accent color, with an arrowhead, to whichever machine is "active now"; the rest
+   dashed and muted (two at ~45% opacity for "available", one at ~25% opacity and a tighter
+   dash for "not supported yet").
+5. **Four machine boxes**, same internal layout for all four so they read as directly
+   comparable:
+   - a small status tag top-left ("ACTIVE NOW" / "AVAILABLE" / "NOT BUILT YET", in the
+     accent color only for the active one)
+   - the OS's own logo top-right, at a fixed offset from the box's left edge so every box's
+     icon lines up — **use real vector logos** (e.g. Simple Icons, CC0: Linux/Tux, Windows,
+     Apple), not a hand-drawn approximation; they stay crisp at any size and are instantly
+     recognizable
+   - the OS name top-left, bold, with a one-line subtitle (Easy-Switch channel + connection
+     type for a real machine; "no Easy-Switch channel yet" for one that has none)
+   - a thin divider
+   - a chip reading "OpenLogi agent + API", with `openlogi-icon.png` inline before the text,
+     sized to match the text's line-height (not the chip's full height — a common mistake is
+     sizing an icon to the container instead of the text, which makes it balloon)
+   - a muted down-arrow to a second chip, "openlogi-flow tray"
+   - a small monospace line at the bottom naming the install script (`install.sh` /
+     `install.ps1`)
+6. **A small legend** at the bottom explaining the three line styles from step 4.
+7. One closing caption paragraph (kept *outside* the SVG, e.g. in a `<figcaption>` — see
+   "Where this is used" below) restating the mechanism in prose.
+
+### Platforms, concretely (adjust if the project's machines change)
+
+- Linux — active now, solid real agent + real tray (`install.sh`).
+- Windows — two boxes if there are two Windows machines on different channels/connections;
+  same content, same layout, no machine names (just "Windows" + the channel/connection
+  subtitle) since the point is the platform, not which physical computer it is.
+- macOS — same box layout as the others (title top-left, logo top-right, both chips present,
+  since OpenLogi itself *does* run on macOS), but dashed/grayed throughout, the second chip
+  ("openlogi-flow tray") dashed instead of solid, and the bottom line reading
+  `install.sh (not tested yet)` — because what's actually missing is openlogi-flow's own
+  tray and install script, not OpenLogi.
+
+## Style rules
+
+- Hand-authored inline `<svg>`, no charting/diagramming library.
+- Theme with `currentColor` plus CSS custom properties (`--fg`, `--bg`, `--accent`) and a
+  `prefers-color-scheme: dark` override, so the figure works on both a light and a dark
+  page without a second copy.
+- Reserve the one literal accent color for the one meaningful thing: the active link. Every
+  other state is `currentColor` at a lower opacity — don't invent extra hues for "available"
+  vs "not supported", vary opacity and dash pattern instead.
+- Grid-align the four boxes and their internal elements (same relative x/y offsets in every
+  box) — that consistency is what makes four separate boxes read as one comparable set.
+- Label every arrow/line that needs it (the three link styles get an explicit legend); don't
+  rely on color alone, since that's lost for anyone reading a static screenshot of it.
+
+## Where this is used
+
+- The full artifact (this SVG plus a longer prose `<figcaption>` below it) lives as a private
+  Claude artifact for interactive viewing.
+- Only the `<svg>...</svg>` itself — no caption — is embedded in `README.md`, directly under
+  the `# openlogi-flow` title, as a standalone, self-contained `.svg` file
+  (`res/architecture-diagram.svg`) so it renders correctly on GitHub:
+  - all four images (keyboard, mouse, legend, OpenLogi icon) are inlined as base64
+    `data:image/png;base64,...` URIs — GitHub serves a referenced `.svg` as a plain image, so
+    it can't resolve further relative file paths inside it;
+  - the `:root { --fg; --bg; --accent }` variables and the dark-mode `@media` query live in
+    an internal `<style>` inside the SVG's own `<defs>`, not in a surrounding HTML page's
+    `<style>` — GitHub's markdown sanitizer strips `<style>` tags from the README's own HTML,
+    but a `.svg` referenced via `![](res/architecture-diagram.svg)` is rendered by the browser
+    as its own document, where an internal `<style>` (including the media query) works fine.
+
+## Asset provenance (for this project specifically)
+
+- `mx-keys-s.webp`, `mx-master-4.webp`, `connection-types-legend.png` — Logitech product
+  photos / support-site screenshots, supplied by the project owner for this diagram.
+- `openlogi-icon.png` — downloaded from `https://openlogi.org/icon-square.png`.
+
+All four are Logitech's / OpenLogi's own imagery, reused here only as small, cropped,
+non-commercial illustrations of the exact hardware and software this project integrates
+with — not redistributed as standalone assets. Worth re-checking before reusing this prompt
+for a project where that framing wouldn't hold.
