@@ -15,8 +15,11 @@ different channel.
 
 Top to bottom:
 
-1. **Title** — "openlogi-flow", with a one-line subtitle: "one mouse & keyboard, switched
-   between machines over Logitech Easy-Switch".
+1. **No title inside the figure.** This diagram is meant to sit directly under a page's own
+   "openlogi-flow" heading (the README's `# openlogi-flow`, or an artifact page with the same
+   title elsewhere) — repeating the name inside the figure itself would be redundant. Keep
+   only the one-line subtitle: "one mouse & keyboard, switched between machines over
+   Logitech Easy-Switch", right at the top.
 2. **Connection-type legend** — `connection-types-legend.png` (HID++ / Bolt / Unifying /
    Bluetooth / USB icons), cropped tight to its content, placed above the device photos so
    a reader knows what interfaces are possible. No separate text needed for this — the image
@@ -28,13 +31,16 @@ Top to bottom:
    proportion to the keyboard) so the pair reads as one evenly-sized group. Render both at
    reduced opacity (~0.6) — at full strength these dark product photos visually dominate the
    rest of the (line-art) figure; dimmed, they read as supporting imagery instead. One small
-   caption under them: "MX Keys S + MX Master 4 — paired via Easy-Switch".
+   caption under them: "Logi keyboard + Logi mouse - paired via Easy-Switch" (keep it generic,
+   not the exact model names, since any Easy-Switch mouse/keyboard pair works here).
 4. **Fan-out lines** from the device cluster down to four machine boxes: one solid, in the
    one accent color, with an arrowhead, to whichever machine is "active now"; the rest
    dashed and muted (two at ~45% opacity for "available", one at ~25% opacity and a tighter
    dash for "not supported yet").
 5. **Four machine boxes**, same internal layout for all four so they read as directly
-   comparable:
+   comparable, placed with little to no dead space between the device cluster above them and
+   the line-style legend (step 6) right below them — this is a compact technical figure, not
+   a poster, so don't spread it out with generous margins:
    - a small status tag top-left ("ACTIVE NOW" / "AVAILABLE" / "NOT BUILT YET", in the
      accent color only for the active one)
    - the OS's own logo top-right, at a fixed offset from the box's left edge so every box's
@@ -50,7 +56,8 @@ Top to bottom:
    - a muted down-arrow to a second chip, "openlogi-flow tray"
    - a small monospace line at the bottom naming the install script (`install.sh` /
      `install.ps1`)
-6. **A small legend** at the bottom explaining the three line styles from step 4.
+6. **A small legend** right under the boxes (not floating far below them) explaining the
+   three line styles from step 4.
 7. One closing caption paragraph (kept *outside* the SVG, e.g. in a `<figcaption>` — see
    "Where this is used" below) restating the mechanism in prose.
 
@@ -79,6 +86,13 @@ Top to bottom:
   box) — that consistency is what makes four separate boxes read as one comparable set.
 - Label every arrow/line that needs it (the three link styles get an explicit legend); don't
   rely on color alone, since that's lost for anyone reading a static screenshot of it.
+- Set an explicit `font-family` on the `<svg>` root (e.g.
+  `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`).
+  Inside a page with its own CSS this is inherited for free and easy to forget, but a
+  **standalone** `.svg` file (no surrounding page) has no font-family to inherit, and
+  browsers' default font for SVG `<text>` is a serif face — GitHub rendered this diagram's
+  first version in Times New Roman because of exactly that. Set it once on the root `<svg>`,
+  not on every `<text>`.
 
 ## Where this is used
 
