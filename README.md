@@ -18,9 +18,10 @@ a home computer when the screen locks.
 - [Host numbers](#host-numbers)
 - [Requirements](#requirements)
 - [Configuration](#configuration)
-- [Installation on Linux](#installation-on-linux)
-- [Installation on Windows](#installation-on-windows)
-- [Installation on macOS (untested)](#installation-on-macos)
+- [Installation](#installation)
+  - [Linux](#installation-on-linux)
+  - [Windows](#installation-on-windows)
+  - [macOS (untested)](#installation-on-macos)
 - [Known limitations](#known-limitations)
 - [License](#license)
 
@@ -128,12 +129,20 @@ screen locks.
 
 ---
 
-<a name="installation-on-linux"></a>
-## <img src="res/os-linux-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on Linux
+<a name="installation"></a>
+## 🔧 Installation
 
 ```bash
 git clone https://github.com/johantre/openlogi-flow.git
 cd openlogi-flow
+```
+
+Then pick your OS below.
+
+<a name="installation-on-linux"></a>
+### <img src="res/os-linux-icon.svg" width="20" height="20" valign="middle" alt=""> Linux
+
+```bash
 ./install.sh
 ```
 
@@ -162,11 +171,9 @@ machine. Note: it also triggers on automatic locking after inactivity.
 ---
 
 <a name="installation-on-windows"></a>
-## <img src="res/os-windows-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on Windows
+### <img src="res/os-windows-icon.svg" width="20" height="20" valign="middle" alt=""> Windows
 
 ```powershell
-git clone https://github.com/johantre/openlogi-flow.git
-cd openlogi-flow
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
@@ -199,7 +206,7 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 ---
 
 <a name="installation-on-macos"></a>
-## <img src="res/os-apple-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on macOS (untested)
+### <img src="res/os-apple-icon.svg" width="20" height="20" valign="middle" alt=""> macOS (untested)
 
 > ⚠️ **This port has been written but not yet run on a real Mac.** OpenLogi itself is
 > officially supported on macOS (`brew install --cask openlogi`); what's untested here is
@@ -213,8 +220,6 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 > very welcome.
 
 ```bash
-git clone https://github.com/johantre/openlogi-flow.git
-cd openlogi-flow
 ./install-macos.sh
 ```
 

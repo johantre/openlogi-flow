@@ -341,6 +341,11 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
     `res/os-windows-icon.svg`, `res/os-apple-icon.svg`, elk met een vaste `fill="#8b949e"`
     i.p.v. `currentColor`, want een `<img>`-tag in GitHub-markdown erft geen themakleur van
     de pagina), ingevoegd via een inline `<img width="20" height="20">` net voor de koptekst.
+13. ✅ README-installatiesectie herstructureerd: één gedeelde `## Installation`-header met
+    enkel de `git clone` + `cd openlogi-flow`, daaronder drie `###`-subkoppen (Linux/Windows/
+    macOS, zelfde ankers als voorheen: `#installation-on-linux` etc. blijven werken) met
+    telkens enkel het platform-specifieke installatiecommando — de git clone/cd-regels stonden
+    voorheen dubbel in alle drie de codeblokken. TOC genest onder één "Installation"-item.
 
 ## Conventies
 
