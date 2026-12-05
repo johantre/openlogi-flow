@@ -132,6 +132,8 @@ screen locks.
 <a name="installation"></a>
 ## 🔧 Installation
 
+On each OS the installation starts with the following 2 commands.
+
 ```bash
 git clone https://github.com/johantre/openlogi-flow.git
 cd openlogi-flow
