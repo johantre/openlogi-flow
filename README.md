@@ -208,7 +208,7 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 <a name="installation-on-macos"></a>
 ### <img src="res/os-apple-icon.svg" width="20" height="20" valign="middle" alt=""> macOS (untested)
 
-> ⚠️ **This port has been written but not yet run on a real Mac.** OpenLogi itself is
+> ⚠️ **This port has been written but not yet tested on a real Mac.** OpenLogi itself is
 > officially supported on macOS (`brew install --cask openlogi`); what's untested here is
 > *openlogi-flow's own* port — the lock-detection mechanism and the tray icon are built on
 > macOS APIs that this project has not yet exercised against real hardware or a real screen
