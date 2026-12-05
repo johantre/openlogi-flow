@@ -334,6 +334,13 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
     menubalk verschijnt, en een echte Easy-Switch-kanaalwissel via `openlogi`. Bewust nog
     niet opgepakt door mij — gebruiker liet dit expliciet voor iemand anders die daar zin in
     heeft; zie 9 hierboven voor wat CI wél al gecontroleerd heeft zonder hardware.
+12. ✅ README-sectiekoppen (Installation on Linux/Windows/macOS) tonen nu dezelfde echte
+    OS-logo's (Tux, Windows, Apple — Simple Icons, CC0) als het architectuurdiagram, in
+    plaats van de generieke 🐧/🪟/🍎-emoji. De drie vector-paths zijn 1-op-1 overgenomen uit
+    `res/architecture-diagram.svg` naar losse bestanden (`res/os-linux-icon.svg`,
+    `res/os-windows-icon.svg`, `res/os-apple-icon.svg`, elk met een vaste `fill="#8b949e"`
+    i.p.v. `currentColor`, want een `<img>`-tag in GitHub-markdown erft geen themakleur van
+    de pagina), ingevoegd via een inline `<img width="20" height="20">` net voor de koptekst.
 
 ## Conventies
 

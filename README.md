@@ -129,7 +129,7 @@ screen locks.
 ---
 
 <a name="installation-on-linux"></a>
-## 🐧 Installation on Linux
+## <img src="res/os-linux-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on Linux
 
 ```bash
 git clone https://github.com/johantre/openlogi-flow.git
@@ -162,7 +162,7 @@ machine. Note: it also triggers on automatic locking after inactivity.
 ---
 
 <a name="installation-on-windows"></a>
-## 🪟 Installation on Windows
+## <img src="res/os-windows-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on Windows
 
 ```powershell
 git clone https://github.com/johantre/openlogi-flow.git
@@ -199,7 +199,7 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 ---
 
 <a name="installation-on-macos"></a>
-## 🍎 Installation on macOS (untested)
+## <img src="res/os-apple-icon.svg" width="20" height="20" valign="middle" alt=""> Installation on macOS (untested)
 
 > ⚠️ **This port has been written but not yet run on a real Mac.** OpenLogi itself is
 > officially supported on macOS (`brew install --cask openlogi`); what's untested here is
