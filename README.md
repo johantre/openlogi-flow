@@ -148,8 +148,6 @@ Then pick your OS below.
 ./install.sh
 ```
 
-`install.sh`:
-
 - checks dependencies (`jq`, `gdbus`, the GTK/AppIndicator Python bindings, and the GNOME
   AppIndicator extension) and offers to install missing `apt` packages;
 - copies the scripts to `~/.local/share/openlogi-flow`;
@@ -178,8 +176,6 @@ machine. Note: it also triggers on automatic locking after inactivity.
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
-
-`install.ps1`:
 
 - checks that `openlogi` is on the `PATH` and relaxes the execution policy for the current
   user if needed;
@@ -229,8 +225,6 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 ```bash
 ./install-macos.sh
 ```
-
-`install-macos.sh`:
 
 - checks `openlogi` and `jq` are on the `PATH` (offers to install `jq` via `brew` if missing);
 - installs the `rumps` (tray) and `pyobjc-framework-Cocoa` (lock detection) pip packages for
