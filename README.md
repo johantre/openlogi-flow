@@ -162,7 +162,7 @@ Then pick your OS below.
 Useful commands afterwards:
 
 ```bash
-systemctl --user status openlogi-flow-tray openlogi-flow-lock-watch
+systemctl --user status openlogi-flow-tray openlogi-flow-lock-watch      # status
 journalctl --user -u openlogi-flow-tray -u openlogi-flow-lock-watch -f   # logs
 ./install.sh --uninstall                                                 # remove
 ```
@@ -192,11 +192,16 @@ powershell -ExecutionPolicy Bypass -File install.ps1
   "Access is denied" otherwise); `install.ps1` itself keeps running as your normal user, and
   only pops a single UAC prompt for this one step, in a short separate elevated process.
 
+Useful commands afterwards:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall   # remove
+Get-CimInstance Win32_Process | Where-Object CommandLine -match "logi-tray\.ps1"   # tray status
+Get-ScheduledTask -TaskName "openlogi-flow-lock-watch" | Select-Object State       # lock-watch status
+Get-Content "$env:USERPROFILE\logi-switch.log" -Tail 20                           # logs
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall                    # remove
 ```
 
-Left-click or right-click the icon to open the menu. Log: `%USERPROFILE%\logi-switch.log`.
+Left-click or right-click the icon to open the menu.
 New tray icons often land in the hidden-icons overflow (the little arrow next to the clock).
 
 > ⚠️ If you click "No" on the UAC prompt (or it fails for another reason), `install.ps1`
@@ -240,7 +245,8 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 Useful commands afterwards:
 
 ```bash
-launchctl print gui/$(id -u)/com.openlogi-flow.tray          # status
+launchctl print gui/$(id -u)/com.openlogi-flow.tray          # tray status
+launchctl print gui/$(id -u)/com.openlogi-flow.lock-watch    # lock-watch status
 tail -f ~/Library/Logs/openlogi-flow/tray.log                 # tray log
 tail -f ~/Library/Logs/openlogi-flow/lock-watch.log           # lock-watch log
 ./install-macos.sh --uninstall                                 # remove

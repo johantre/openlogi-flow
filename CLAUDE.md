@@ -346,6 +346,16 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
     macOS, zelfde ankers als voorheen: `#installation-on-linux` etc. blijven werken) met
     telkens enkel het platform-specifieke installatiecommando — de git clone/cd-regels stonden
     voorheen dubbel in alle drie de codeblokken. TOC genest onder één "Installation"-item.
+14. ✅ "Useful commands afterwards:"-blokken op alle drie platformen gelijkgetrokken (Windows
+    miste het label zelfs helemaal — had enkel een los uninstall-commando). Vaste volgorde nu
+    overal: status-commando('s), dan log-commando('s), dan uninstall, telkens met een inline
+    `# comment`. Windows kreeg er twee echte PowerShell-commando's bij die er nog niet stonden
+    (tray-status via `Get-CimInstance Win32_Process` + `-match "logi-tray\.ps1"`, zelfde
+    matching als `install.ps1` zelf intern gebruikt; lock-watch-status via
+    `Get-ScheduledTask -TaskName "openlogi-flow-lock-watch"`); de losse "Log: ..."-zin verviel
+    omdat die nu in het commando-blok zit. macOS kreeg er een `launchctl print ...lock-watch`
+    status-regel bij naast de al bestaande tray-status-regel, voor symmetrie met de andere
+    twee platformen (die ook apart tray- en lock-watch-status tonen).
 
 ## Conventies
 
