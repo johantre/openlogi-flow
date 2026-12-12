@@ -180,9 +180,16 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 - checks that `openlogi` is on the `PATH` and relaxes the execution policy for the current
   user if needed;
 - copies the scripts to `%LOCALAPPDATA%\openlogi-flow`;
-- disables any older Startup shortcut / running tray process that doesn't point there yet;
+- disables any older Startup shortcut / running tray process that doesn't point there yet
+  (moved out of the Startup folder entirely, not just renamed there — a leftover file with an
+  unrecognized extension sitting in Startup makes Windows pop an "Select an app to open this
+  file" dialog at login);
 - creates a Startup shortcut so the tray icon starts at login, and **starts it right away**
-  (no need to log off/on first);
+  (no need to log off/on first). The shortcut runs the tray through a small generated
+  `run-tray-hidden.vbs` (`wscript.exe` + `WScript.Shell.Run(..., 0, False)`) instead of calling
+  `powershell.exe -WindowStyle Hidden` directly — with Windows Terminal set as the default
+  terminal app (Windows 11's default), that flag is ignored and an empty terminal window shows
+  up anyway;
 - creates a Task Scheduler task, triggered "on workstation lock", that switches the devices
   to the home machine. This step needs elevation (confirmed on a real machine: it fails with
   "Access is denied" otherwise); `install.ps1` itself keeps running as your normal user, and
@@ -203,7 +210,7 @@ New tray icons often land in the hidden-icons overflow (the little arrow next to
 > ⚠️ If you click "No" on the UAC prompt (or it fails for another reason), `install.ps1`
 > prints the manual steps instead of failing: create a Task Scheduler task yourself with
 > trigger "On workstation lock" and action
-> `powershell -WindowStyle Hidden -File "%LOCALAPPDATA%\openlogi-flow\logi-switch.ps1"`.
+> `wscript.exe "%LOCALAPPDATA%\openlogi-flow\run-switch-hidden.vbs"`.
 > The tray icon itself is unaffected either way — you just won't switch automatically on lock.
 
 ---

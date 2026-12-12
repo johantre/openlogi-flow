@@ -356,6 +356,37 @@ c. Uitzoeken waarom de oude tray (`~/bin/logi-tray.py`) rond 14:52 gestopt is. M
     omdat die nu in het commando-blok zit. macOS kreeg er een `launchctl print ...lock-watch`
     status-regel bij naast de al bestaande tray-status-regel, voor symmetrie met de andere
     twee platformen (die ook apart tray- en lock-watch-status tonen).
+15. Twee echte bugs gevonden en (ongetest, zie onder) gefixt in `install.ps1`, vastgesteld
+    door de gebruiker op de ThinkPad (12/12/2026, zie zijn `openlogi-flow-bugs.md`, niet
+    ingecheckt):
+    - **Keuzelijstje "Select an app to open this file"-bij het aanmelden:** de oude cleanup
+      (regel ~162 van de vorige versie) deed een `Rename-Item` van een verouderde
+      `.lnk`-snelkoppeling naar `...disabled-by-openlogi-flow-install`, maar liet het bestand
+      gewoon staan in de map Opstarten. Windows probeert bij het aanmelden elk bestand daar te
+      "openen"; een bestand met een onherkende extensie geeft dan die keuzelijst. Fix: het
+      bestand wordt nu volledig uit de map Opstarten weg**verplaatst** naar `$InstallDir`
+      (`Move-Item` i.p.v. `Rename-Item` in place) — wordt sowieso mee opgeruimd bij een latere
+      `-Uninstall` (die `$InstallDir` volledig wist).
+    - **Leeg terminalvenster met tabtitel "openlogi-flow" bij het opstarten:** vermoedelijke
+      oorzaak (bevestigd via een bekend, gedocumenteerd Windows Terminal-issue, niet op deze
+      machine zelf getest): met "Windows Terminal als standaardterminal" (Windows 11-default)
+      negeert Windows Terminal de `-WindowStyle Hidden`-vlag van een rechtstreeks gestart
+      `powershell.exe` vanuit een snelkoppeling of Taakplanner-taak
+      (https://github.com/microsoft/terminal/issues/12464) en toont het toch een venster. Fix:
+      zowel de opstartsnelkoppeling als de Taakplanner-taak-actie starten nu `wscript.exe` met
+      een kleine gegenereerde `run-tray-hidden.vbs` / `run-switch-hidden.vbs`
+      (`CreateObject("WScript.Shell").Run "...", 0, False`) in plaats van rechtstreeks
+      `powershell.exe -WindowStyle Hidden` — dat verbergt het venster al bij het aanmaken van
+      het proces, vóór Windows Terminal een kans krijgt om dat te overrulen. Dit is een
+      bekende, veelgebruikte omweg voor exact dit Windows Terminal-gedrag, geen eigen
+      verzinsel; de door de gebruiker zelf gesuggereerde `conhost.exe --headless`-omweg is
+      bewust NIET gebruikt (expliciet ongedocumenteerd/ongetest, zie zijn bugmeldingen).
+    - **Expliciet ongetest:** ik heb hier geen Windows-machine en geen lokale PowerShell
+      (ook `pwsh` installeren via snap werd geweigerd) — dus enkel manueel nagelezen
+      (haakjes/aanhalingstekens geteld, VBScript-escaping met de hand nagerekend), niet
+      effectief uitgevoerd. Moet nog bevestigd worden op de ThinkPad: geen keuzelijst, geen
+      leeg venster, tray werkt nog, vergrendelen schakelt nog om, herinstalleren/`-Uninstall`
+      geeft geen dubbele processen (zie "Na de fix testen" in de bugmelding van de gebruiker).
 
 ## Conventies
 

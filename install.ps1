@@ -21,19 +21,36 @@ $InstallDir = Join-Path $env:LOCALAPPDATA "openlogi-flow"
 $StartupDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
 $ShortcutPath = Join-Path $StartupDir "openlogi-flow.lnk"
 $TaskName   = "openlogi-flow-lock-watch"
-$switchScript = Join-Path $InstallDir "logi-switch.ps1"
+$trayScript      = Join-Path $InstallDir "logi-tray.ps1"
+$switchScript    = Join-Path $InstallDir "logi-switch.ps1"
+$trayHiddenVbs   = Join-Path $InstallDir "run-tray-hidden.vbs"
+$switchHiddenVbs = Join-Path $InstallDir "run-switch-hidden.vbs"
 
 $script:hadError = $false
 function Write-Step($msg) { Write-Host "==> $msg" }
 function Write-Warn($msg) { Write-Warning $msg }
 function Write-Err($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; $script:hadError = $true }
 
+# Windows 11's "Windows Terminal as default terminal app" setting makes a plain
+# `powershell.exe -WindowStyle Hidden` launched from a Startup shortcut or a Scheduled Task
+# show an empty terminal window anyway -- that flag only tells PowerShell's own console host
+# what it would like, but Windows Terminal (not PowerShell) decides the window and ignores it
+# (https://github.com/microsoft/terminal/issues/12464). Routing the launch through
+# wscript.exe + WScript.Shell.Run(..., 0, False) asks Windows to create the process already
+# hidden, which is decided before Windows Terminal gets involved, so there's no window to show.
+function Write-HiddenLauncher($VbsPath, $ScriptPath) {
+    $content = @"
+CreateObject("WScript.Shell").Run "powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File ""$ScriptPath""", 0, False
+"@
+    Set-Content -Path $VbsPath -Value $content -Encoding ASCII
+}
+
 if ($RegisterTaskOnly) {
     # Only meant to be invoked by ourselves, elevated (see below), to do just this one
     # step with sufficient rights. Nothing else happens here.
     try {
-        $action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-                   -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`""
+        $action  = New-ScheduledTaskAction -Execute "wscript.exe" `
+                   -Argument "`"$switchHiddenVbs`""
         $triggerClass = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger `
                         -Namespace "Root/Microsoft/Windows/TaskScheduler"
         $trigger = New-CimInstance -CimClass $triggerClass -ClientOnly
@@ -140,10 +157,14 @@ Write-Step "Copying files to $InstallDir"
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 Copy-Item (Join-Path $RepoDir "windows\logi-tray.ps1")   $InstallDir -Force
 Copy-Item (Join-Path $RepoDir "windows\logi-switch.ps1") $InstallDir -Force
-$trayScript   = Join-Path $InstallDir "logi-tray.ps1"
-$switchScript = Join-Path $InstallDir "logi-switch.ps1"
 if (-not (Test-Path $trayScript) -or -not (Test-Path $switchScript)) {
     Write-Err "Copying the scripts to $InstallDir failed."
+    exit 1
+}
+Write-HiddenLauncher $trayHiddenVbs $trayScript
+Write-HiddenLauncher $switchHiddenVbs $switchScript
+if (-not (Test-Path $trayHiddenVbs) -or -not (Test-Path $switchHiddenVbs)) {
+    Write-Err "Writing the hidden-launcher scripts to $InstallDir failed."
     exit 1
 }
 
@@ -158,8 +179,13 @@ Get-ChildItem $StartupDir -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEac
     $target = "$($sc.TargetPath) $($sc.Arguments)"
     if (($target -match "logi-tray\.ps1" -or $target -match "logi-switch\.ps1") `
             -and ($target -notlike "*$InstallDir*")) {
-        Write-Step "Found an old startup shortcut: $($_.FullName) -> disabled"
-        Rename-Item $_.FullName "$($_.Name).disabled-by-openlogi-flow-install" -Force -ErrorAction SilentlyContinue
+        # Moved out of the Startup folder entirely, not just renamed in place: Windows tries
+        # to open every file left in Startup at login, and a file with no recognized
+        # extension (like the old ".disabled-by-..." suffix) triggers an
+        # "Select an app to open this file" picker instead of being quietly ignored.
+        $disabledPath = Join-Path $InstallDir "$($_.Name).disabled-by-openlogi-flow-install"
+        Write-Step "Found an old startup shortcut: $($_.FullName) -> moved to $disabledPath"
+        Move-Item $_.FullName $disabledPath -Force -ErrorAction SilentlyContinue
     }
 }
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -177,8 +203,8 @@ New-Item -ItemType Directory -Path $StartupDir -Force | Out-Null
 try {
     $wsh = New-Object -ComObject WScript.Shell
     $shortcut = $wsh.CreateShortcut($ShortcutPath)
-    $shortcut.TargetPath = "powershell.exe"
-    $shortcut.Arguments  = "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$trayScript`""
+    $shortcut.TargetPath = "wscript.exe"
+    $shortcut.Arguments  = "`"$trayHiddenVbs`""
     $shortcut.WorkingDirectory = $InstallDir
     $shortcut.Description = "openlogi-flow tray icon"
     $shortcut.Save()
@@ -204,7 +230,7 @@ if ($running) {
     Write-Step "Starting tray icon"
 }
 try {
-    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$trayScript`"" -WindowStyle Hidden -ErrorAction Stop
+    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$trayHiddenVbs`"" -WindowStyle Hidden -ErrorAction Stop
 } catch {
     Write-Err "Could not start the tray icon: $_"
 }
@@ -234,11 +260,11 @@ try {
         Write-Step "Task created."
     } else {
         Write-Host "ERROR (not critical): could not create the scheduled task (exit code $($proc.ExitCode))." -ForegroundColor Yellow
-        Write-Host "Create it manually: trigger 'On workstation lock', action 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+        Write-Host "Create it manually: trigger 'On workstation lock', action 'wscript.exe `"$switchHiddenVbs`"'." -ForegroundColor Yellow
     }
 } catch {
     Write-Host "ERROR (not critical): the UAC prompt for the scheduled task was declined or failed: $_" -ForegroundColor Yellow
-    Write-Host "Create it manually: trigger 'On workstation lock', action 'powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$switchScript`"'." -ForegroundColor Yellow
+    Write-Host "Create it manually: trigger 'On workstation lock', action 'wscript.exe `"$switchHiddenVbs`"'." -ForegroundColor Yellow
 }
 
 if ($script:hadError) {
